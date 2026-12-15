@@ -49,17 +49,24 @@ pub(crate) unsafe fn token_to_c(tok: &yaml::Token, out: *mut yaml_token_t) {
             T::None => {}
             T::StreamStart { encoding } => {
                 t.r#type = YAML_STREAM_START_TOKEN;
-                t.data.stream_start = TokenStreamStart { encoding: *encoding as libc::c_int };
+                t.data.stream_start = TokenStreamStart {
+                    encoding: *encoding as libc::c_int,
+                };
             }
             T::StreamEnd => t.r#type = YAML_STREAM_END_TOKEN,
             T::VersionDirective { major, minor } => {
                 t.r#type = YAML_VERSION_DIRECTIVE_TOKEN;
-                t.data.version_directive = TokenVersionDirective { major: *major, minor: *minor };
+                t.data.version_directive = TokenVersionDirective {
+                    major: *major,
+                    minor: *minor,
+                };
             }
             T::TagDirective { handle, prefix } => {
                 t.r#type = YAML_TAG_DIRECTIVE_TOKEN;
-                t.data.tag_directive =
-                    yaml_tag_directive_t { handle: dup_bytes(handle.as_bytes()), prefix: dup_bytes(prefix) };
+                t.data.tag_directive = yaml_tag_directive_t {
+                    handle: dup_bytes(handle.as_bytes()),
+                    prefix: dup_bytes(prefix),
+                };
             }
             T::DocumentStart => t.r#type = YAML_DOCUMENT_START_TOKEN,
             T::DocumentEnd => t.r#type = YAML_DOCUMENT_END_TOKEN,
@@ -76,20 +83,30 @@ pub(crate) unsafe fn token_to_c(tok: &yaml::Token, out: *mut yaml_token_t) {
             T::Value => t.r#type = YAML_VALUE_TOKEN,
             T::Alias { value } => {
                 t.r#type = YAML_ALIAS_TOKEN;
-                t.data.alias = TokenAlias { value: dup_bytes(value.as_bytes()) };
+                t.data.alias = TokenAlias {
+                    value: dup_bytes(value.as_bytes()),
+                };
             }
             T::Anchor { value } => {
                 t.r#type = YAML_ANCHOR_TOKEN;
-                t.data.anchor = TokenAnchor { value: dup_bytes(value.as_bytes()) };
+                t.data.anchor = TokenAnchor {
+                    value: dup_bytes(value.as_bytes()),
+                };
             }
             T::Tag { handle, suffix } => {
                 t.r#type = YAML_TAG_TOKEN;
-                t.data.tag = TokenTag { handle: dup_bytes(handle.as_bytes()), suffix: dup_bytes(suffix) };
+                t.data.tag = TokenTag {
+                    handle: dup_bytes(handle.as_bytes()),
+                    suffix: dup_bytes(suffix),
+                };
             }
             T::Scalar { value, style } => {
                 t.r#type = YAML_SCALAR_TOKEN;
-                t.data.scalar =
-                    TokenScalar { value: dup_bytes(value.as_bytes()), length: value.len(), style: *style as libc::c_int };
+                t.data.scalar = TokenScalar {
+                    value: dup_bytes(value.as_bytes()),
+                    length: value.len(),
+                    style: *style as libc::c_int,
+                };
             }
         }
         out.write(t);

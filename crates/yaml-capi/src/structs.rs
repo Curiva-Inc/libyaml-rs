@@ -10,8 +10,12 @@ use libc::{c_char, c_int, c_void, FILE};
 
 pub type yaml_char_t = u8;
 
-pub type yaml_read_handler_t =
-    unsafe extern "C" fn(data: *mut c_void, buffer: *mut u8, size: usize, size_read: *mut usize) -> c_int;
+pub type yaml_read_handler_t = unsafe extern "C" fn(
+    data: *mut c_void,
+    buffer: *mut u8,
+    size: usize,
+    size_read: *mut usize,
+) -> c_int;
 pub type yaml_write_handler_t =
     unsafe extern "C" fn(data: *mut c_void, buffer: *mut u8, size: usize) -> c_int;
 

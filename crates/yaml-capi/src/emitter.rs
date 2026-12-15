@@ -77,7 +77,12 @@ pub unsafe extern "C" fn yaml_emitter_initialize(emitter: *mut yaml_emitter_t) -
         if emitter.is_null() {
             return 0;
         }
-        let st = Box::new(EmitterState { emitter: yaml::Emitter::new(), extra_error: None, output_set: false, panicked: false });
+        let st = Box::new(EmitterState {
+            emitter: yaml::Emitter::new(),
+            extra_error: None,
+            output_set: false,
+            panicked: false,
+        });
         // SAFETY: `emitter` is a valid out-struct; like the C it is zeroed first.
         unsafe {
             ptr::write_bytes(emitter, 0, 1);
@@ -126,15 +131,26 @@ pub unsafe extern "C" fn yaml_emitter_set_output_string(
             }
             st.output_set = true;
             *size_written = 0;
-            st.emitter.set_output(StringOutput { buffer: output, size, size_written });
-            (*emitter).output.string = OutputString { buffer: output, size, size_written };
+            st.emitter.set_output(StringOutput {
+                buffer: output,
+                size,
+                size_written,
+            });
+            (*emitter).output.string = OutputString {
+                buffer: output,
+                size,
+                size_written,
+            };
         }
     })
 }
 
 /// C: `yaml_emitter_set_output_file`.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_emitter_set_output_file(emitter: *mut yaml_emitter_t, file: *mut FILE) {
+pub unsafe extern "C" fn yaml_emitter_set_output_file(
+    emitter: *mut yaml_emitter_t,
+    file: *mut FILE,
+) {
     guard_emitter(emitter, (), || {
         // SAFETY: `emitter` is valid.
         unsafe {
@@ -190,7 +206,10 @@ pub unsafe extern "C" fn yaml_emitter_set_encoding(emitter: *mut yaml_emitter_t,
 
 /// C: `yaml_emitter_set_canonical`.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_emitter_set_canonical(emitter: *mut yaml_emitter_t, canonical: c_int) {
+pub unsafe extern "C" fn yaml_emitter_set_canonical(
+    emitter: *mut yaml_emitter_t,
+    canonical: c_int,
+) {
     guard_emitter(emitter, (), || {
         // SAFETY: `emitter` is valid.
         unsafe {
@@ -256,7 +275,10 @@ pub unsafe extern "C" fn yaml_emitter_set_break(emitter: *mut yaml_emitter_t, li
 /// C: `yaml_emitter_emit`. The emitter takes ownership of the event's content: the C event is freed and zeroed
 /// whether or not the call succeeds.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_emitter_emit(emitter: *mut yaml_emitter_t, event: *mut yaml_event_t) -> c_int {
+pub unsafe extern "C" fn yaml_emitter_emit(
+    emitter: *mut yaml_emitter_t,
+    event: *mut yaml_event_t,
+) -> c_int {
     guard_emitter(emitter, 0, || {
         // SAFETY: `emitter` and `event` are valid for the call.
         unsafe {
@@ -264,13 +286,21 @@ pub unsafe extern "C" fn yaml_emitter_emit(emitter: *mut yaml_emitter_t, event: 
                 return 0;
             }
             let converted = event_from_c(event);
+            // The emitter owns the content now. The C leaves the caller's struct untouched (a shallow copy was
+            // queued); here the strings are freed, but `type` and the marks stay readable and the payload is zeroed.
+            let (kind, start_mark, end_mark) =
+                ((*event).r#type, (*event).start_mark, (*event).end_mark);
             yaml_event_delete(event);
+            (*event).r#type = kind;
+            (*event).start_mark = start_mark;
+            (*event).end_mark = end_mark;
             let Some(st) = state(emitter) else { return 0 };
             if st.panicked {
                 return 0;
             }
             let Some(ev) = converted else {
-                st.extra_error.get_or_insert((YAML_EMITTER_ERROR, "event contains invalid UTF-8"));
+                st.extra_error
+                    .get_or_insert((YAML_EMITTER_ERROR, "event contains invalid UTF-8"));
                 sync_out(emitter, st);
                 return 0;
             };
@@ -299,7 +329,10 @@ pub unsafe extern "C" fn yaml_emitter_flush(emitter: *mut yaml_emitter_t) -> c_i
     simple_call(emitter, |e| e.flush())
 }
 
-fn simple_call(emitter: *mut yaml_emitter_t, f: impl FnOnce(&mut yaml::Emitter) -> Result<(), yaml::Error>) -> c_int {
+fn simple_call(
+    emitter: *mut yaml_emitter_t,
+    f: impl FnOnce(&mut yaml::Emitter) -> Result<(), yaml::Error>,
+) -> c_int {
     guard_emitter(emitter, 0, || {
         // SAFETY: `emitter` is valid for the call.
         unsafe {
@@ -316,7 +349,10 @@ fn simple_call(emitter: *mut yaml_emitter_t, f: impl FnOnce(&mut yaml::Emitter) 
 
 /// C: `yaml_emitter_dump`. The document is deleted in every case, as the C does.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_emitter_dump(emitter: *mut yaml_emitter_t, document: *mut yaml_document_t) -> c_int {
+pub unsafe extern "C" fn yaml_emitter_dump(
+    emitter: *mut yaml_emitter_t,
+    document: *mut yaml_document_t,
+) -> c_int {
     guard_emitter(emitter, 0, || {
         // SAFETY: `emitter` and `document` are valid for the call.
         unsafe {
@@ -330,7 +366,8 @@ pub unsafe extern "C" fn yaml_emitter_dump(emitter: *mut yaml_emitter_t, documen
                 return 0;
             }
             let Some(doc) = converted else {
-                st.extra_error.get_or_insert((YAML_EMITTER_ERROR, "document contains invalid UTF-8"));
+                st.extra_error
+                    .get_or_insert((YAML_EMITTER_ERROR, "document contains invalid UTF-8"));
                 sync_out(emitter, st);
                 return 0;
             };

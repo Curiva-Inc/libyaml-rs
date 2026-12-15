@@ -94,7 +94,11 @@ pub unsafe extern "C" fn yaml_parser_initialize(parser: *mut yaml_parser_t) -> c
         if parser.is_null() {
             return 0;
         }
-        let st = Box::new(ParserState { parser: yaml::Parser::new(), input_set: false, panicked: false });
+        let st = Box::new(ParserState {
+            parser: yaml::Parser::new(),
+            input_set: false,
+            panicked: false,
+        });
         // SAFETY: `parser` is a valid out-struct; like the C it is zeroed first.
         unsafe {
             ptr::write_bytes(parser, 0, 1);
@@ -127,7 +131,11 @@ pub unsafe extern "C" fn yaml_parser_delete(parser: *mut yaml_parser_t) {
 /// C: `yaml_parser_set_input_string`. The input is read directly from the caller's memory, which must stay valid
 /// until the parser is deleted.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_parser_set_input_string(parser: *mut yaml_parser_t, input: *const u8, size: usize) {
+pub unsafe extern "C" fn yaml_parser_set_input_string(
+    parser: *mut yaml_parser_t,
+    input: *const u8,
+    size: usize,
+) {
     guard_parser(parser, (), || {
         // SAFETY: `parser` is valid; the input pointer contract is documented above.
         unsafe {
@@ -136,8 +144,16 @@ pub unsafe extern "C" fn yaml_parser_set_input_string(parser: *mut yaml_parser_t
                 return;
             }
             st.input_set = true;
-            st.parser.set_input(StringInput { ptr: input, len: size, pos: 0 });
-            (*parser).input.string = InputString { start: input, end: input.add(size), current: input };
+            st.parser.set_input(StringInput {
+                ptr: input,
+                len: size,
+                pos: 0,
+            });
+            (*parser).input.string = InputString {
+                start: input,
+                end: input.add(size),
+                current: input,
+            };
         }
     })
 }
@@ -200,7 +216,10 @@ pub unsafe extern "C" fn yaml_parser_set_encoding(parser: *mut yaml_parser_t, en
 
 /// C: `yaml_parser_scan`.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_parser_scan(parser: *mut yaml_parser_t, token: *mut yaml_token_t) -> c_int {
+pub unsafe extern "C" fn yaml_parser_scan(
+    parser: *mut yaml_parser_t,
+    token: *mut yaml_token_t,
+) -> c_int {
     guard_parser(parser, 0, || {
         // SAFETY: `parser` and `token` are valid for the call.
         unsafe {
@@ -209,8 +228,8 @@ pub unsafe extern "C" fn yaml_parser_scan(parser: *mut yaml_parser_t, token: *mu
             }
             ptr::write_bytes(token, 0, 1);
             let Some(st) = state(parser) else { return 0 };
-            if st.panicked {
-                return 0;
+            if st.panicked || !st.input_set {
+                return 0; // C: assert(parser->read_handler)
             }
             let r = st.parser.scan();
             sync_out(parser, st);
@@ -227,7 +246,10 @@ pub unsafe extern "C" fn yaml_parser_scan(parser: *mut yaml_parser_t, token: *mu
 
 /// C: `yaml_parser_parse`.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_parser_parse(parser: *mut yaml_parser_t, event: *mut yaml_event_t) -> c_int {
+pub unsafe extern "C" fn yaml_parser_parse(
+    parser: *mut yaml_parser_t,
+    event: *mut yaml_event_t,
+) -> c_int {
     guard_parser(parser, 0, || {
         // SAFETY: `parser` and `event` are valid for the call.
         unsafe {
@@ -236,8 +258,8 @@ pub unsafe extern "C" fn yaml_parser_parse(parser: *mut yaml_parser_t, event: *m
             }
             ptr::write_bytes(event, 0, 1);
             let Some(st) = state(parser) else { return 0 };
-            if st.panicked {
-                return 0;
+            if st.panicked || !st.input_set {
+                return 0; // C: assert(parser->read_handler)
             }
             let r = st.parser.parse();
             sync_out(parser, st);
@@ -254,7 +276,10 @@ pub unsafe extern "C" fn yaml_parser_parse(parser: *mut yaml_parser_t, event: *m
 
 /// C: `yaml_parser_load`. `Ok(None)` (end of stream) leaves `document` zeroed and returns 1.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_parser_load(parser: *mut yaml_parser_t, document: *mut yaml_document_t) -> c_int {
+pub unsafe extern "C" fn yaml_parser_load(
+    parser: *mut yaml_parser_t,
+    document: *mut yaml_document_t,
+) -> c_int {
     guard_parser(parser, 0, || {
         // SAFETY: `parser` and `document` are valid for the call.
         unsafe {
@@ -263,8 +288,8 @@ pub unsafe extern "C" fn yaml_parser_load(parser: *mut yaml_parser_t, document: 
             }
             ptr::write_bytes(document, 0, 1);
             let Some(st) = state(parser) else { return 0 };
-            if st.panicked {
-                return 0;
+            if st.panicked || !st.input_set {
+                return 0; // C: assert(parser->read_handler)
             }
             let r = st.parser.load();
             sync_out(parser, st);
@@ -283,7 +308,10 @@ pub unsafe extern "C" fn yaml_parser_load(parser: *mut yaml_parser_t, document: 
 /// C: `yaml_parser_update_buffer` (src/reader.c), exported by the C library and used by tests/test-reader.c,
 /// which advances `buffer.pointer` and `unread` by hand between calls.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_parser_update_buffer(parser: *mut yaml_parser_t, length: usize) -> c_int {
+pub unsafe extern "C" fn yaml_parser_update_buffer(
+    parser: *mut yaml_parser_t,
+    length: usize,
+) -> c_int {
     guard_parser(parser, 0, || {
         // SAFETY: `parser` is valid.
         unsafe {

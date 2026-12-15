@@ -97,11 +97,19 @@ pub(crate) fn to_string(bytes: &[u8]) -> Option<String> {
 }
 
 pub(crate) fn mark_to_c(m: yaml::Mark) -> yaml_mark_t {
-    yaml_mark_t { index: m.index, line: m.line, column: m.column }
+    yaml_mark_t {
+        index: m.index,
+        line: m.line,
+        column: m.column,
+    }
 }
 
 pub(crate) fn mark_from_c(m: yaml_mark_t) -> yaml::Mark {
-    yaml::Mark { index: m.index, line: m.line, column: m.column }
+    yaml::Mark {
+        index: m.index,
+        line: m.line,
+        column: m.column,
+    }
 }
 
 pub(crate) fn encoding_from_c(v: c_int) -> yaml::Encoding {

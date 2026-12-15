@@ -80,7 +80,10 @@ unsafe fn free_node(node: &mut yaml_node_t) {
 
 /// C: `yaml_document_get_node`.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_document_get_node(document: *mut yaml_document_t, index: c_int) -> *mut yaml_node_t {
+pub unsafe extern "C" fn yaml_document_get_node(
+    document: *mut yaml_document_t,
+    index: c_int,
+) -> *mut yaml_node_t {
     guard(ptr::null_mut(), || {
         if document.is_null() {
             return ptr::null_mut();
@@ -99,7 +102,9 @@ pub unsafe extern "C" fn yaml_document_get_node(document: *mut yaml_document_t, 
 
 /// C: `yaml_document_get_root_node`.
 #[no_mangle]
-pub unsafe extern "C" fn yaml_document_get_root_node(document: *mut yaml_document_t) -> *mut yaml_node_t {
+pub unsafe extern "C" fn yaml_document_get_root_node(
+    document: *mut yaml_document_t,
+) -> *mut yaml_node_t {
     guard(ptr::null_mut(), || {
         if document.is_null() {
             return ptr::null_mut();
@@ -120,7 +125,11 @@ pub unsafe extern "C" fn yaml_document_get_root_node(document: *mut yaml_documen
 unsafe fn tag_copy(tag: *const yaml_char_t, default: &str) -> Option<*mut yaml_char_t> {
     // SAFETY: `tag` is NUL-terminated by the C contract.
     unsafe {
-        let b: &[u8] = if tag.is_null() { default.as_bytes() } else { cstr_bytes(tag) };
+        let b: &[u8] = if tag.is_null() {
+            default.as_bytes()
+        } else {
+            cstr_bytes(tag)
+        };
         if check_utf8(b) {
             Some(dup_bytes(b))
         } else {
@@ -160,16 +169,26 @@ pub unsafe extern "C" fn yaml_document_add_scalar(
         }
         // SAFETY: `value` has `length` bytes (or is NUL-terminated for a negative length).
         unsafe {
-            let len = if length < 0 { libc::strlen(value as *const libc::c_char) } else { length as usize };
+            let len = if length < 0 {
+                libc::strlen(value as *const libc::c_char)
+            } else {
+                length as usize
+            };
             let bytes = raw_bytes(value, len);
             if std::str::from_utf8(bytes).is_err() {
                 return 0;
             }
-            let Some(tag_copy) = tag_copy(tag, crate::DEFAULT_SCALAR_TAG) else { return 0 };
+            let Some(tag_copy) = tag_copy(tag, crate::DEFAULT_SCALAR_TAG) else {
+                return 0;
+            };
             let mut node = zero_node();
             node.r#type = YAML_SCALAR_NODE;
             node.tag = tag_copy;
-            node.data.scalar = NodeScalar { value: dup_bytes(bytes), length: len, style };
+            node.data.scalar = NodeScalar {
+                value: dup_bytes(bytes),
+                length: len,
+                style,
+            };
             let r = push_node(document, node);
             if r == 0 {
                 yaml_free(tag_copy as *mut c_void);
@@ -193,11 +212,17 @@ pub unsafe extern "C" fn yaml_document_add_sequence(
         }
         // SAFETY: fresh allocations; `document` is valid.
         unsafe {
-            let Some(tag_copy) = tag_copy(tag, crate::DEFAULT_SEQUENCE_TAG) else { return 0 };
+            let Some(tag_copy) = tag_copy(tag, crate::DEFAULT_SEQUENCE_TAG) else {
+                return 0;
+            };
             let mut node = zero_node();
             node.r#type = YAML_SEQUENCE_NODE;
             node.tag = tag_copy;
-            let mut items = Stack3::<c_int> { start: ptr::null_mut(), end: ptr::null_mut(), top: ptr::null_mut() };
+            let mut items = Stack3::<c_int> {
+                start: ptr::null_mut(),
+                end: ptr::null_mut(),
+                top: ptr::null_mut(),
+            };
             items.init();
             node.data.sequence = NodeSequence { items, style };
             let r = push_node(document, node);
@@ -223,12 +248,17 @@ pub unsafe extern "C" fn yaml_document_add_mapping(
         }
         // SAFETY: fresh allocations; `document` is valid.
         unsafe {
-            let Some(tag_copy) = tag_copy(tag, crate::DEFAULT_MAPPING_TAG) else { return 0 };
+            let Some(tag_copy) = tag_copy(tag, crate::DEFAULT_MAPPING_TAG) else {
+                return 0;
+            };
             let mut node = zero_node();
             node.r#type = YAML_MAPPING_NODE;
             node.tag = tag_copy;
-            let mut pairs =
-                Stack3::<yaml_node_pair_t> { start: ptr::null_mut(), end: ptr::null_mut(), top: ptr::null_mut() };
+            let mut pairs = Stack3::<yaml_node_pair_t> {
+                start: ptr::null_mut(),
+                end: ptr::null_mut(),
+                top: ptr::null_mut(),
+            };
             pairs.init();
             node.data.mapping = NodeMapping { pairs, style };
             let r = push_node(document, node);
@@ -294,7 +324,10 @@ pub unsafe extern "C" fn yaml_document_append_mapping_pair(
             if node.r#type != YAML_MAPPING_NODE {
                 return 0;
             }
-            node.data.mapping.pairs.push(yaml_node_pair_t { key, value }) as c_int
+            node.data
+                .mapping
+                .pairs
+                .push(yaml_node_pair_t { key, value }) as c_int
         }
     })
 }
@@ -315,17 +348,27 @@ pub(crate) unsafe fn document_to_c(doc: &yaml::Document, out: *mut yaml_document
             match &n.data {
                 yaml::NodeData::Scalar { value, style } => {
                     node.r#type = YAML_SCALAR_NODE;
-                    node.data.scalar =
-                        NodeScalar { value: dup_bytes(value.as_bytes()), length: value.len(), style: *style as c_int };
+                    node.data.scalar = NodeScalar {
+                        value: dup_bytes(value.as_bytes()),
+                        length: value.len(),
+                        style: *style as c_int,
+                    };
                 }
                 yaml::NodeData::Sequence { items, style } => {
                     node.r#type = YAML_SEQUENCE_NODE;
-                    let mut s = Stack3::<c_int> { start: ptr::null_mut(), end: ptr::null_mut(), top: ptr::null_mut() };
+                    let mut s = Stack3::<c_int> {
+                        start: ptr::null_mut(),
+                        end: ptr::null_mut(),
+                        top: ptr::null_mut(),
+                    };
                     s.init_with_capacity(items.len().max(16));
                     for &i in items {
                         s.push(i);
                     }
-                    node.data.sequence = NodeSequence { items: s, style: *style as c_int };
+                    node.data.sequence = NodeSequence {
+                        items: s,
+                        style: *style as c_int,
+                    };
                 }
                 yaml::NodeData::Mapping { pairs, style } => {
                     node.r#type = YAML_MAPPING_NODE;
@@ -336,9 +379,15 @@ pub(crate) unsafe fn document_to_c(doc: &yaml::Document, out: *mut yaml_document
                     };
                     s.init_with_capacity(pairs.len().max(16));
                     for p in pairs {
-                        s.push(yaml_node_pair_t { key: p.key, value: p.value });
+                        s.push(yaml_node_pair_t {
+                            key: p.key,
+                            value: p.value,
+                        });
                     }
-                    node.data.mapping = NodeMapping { pairs: s, style: *style as c_int };
+                    node.data.mapping = NodeMapping {
+                        pairs: s,
+                        style: *style as c_int,
+                    };
                 }
             }
             d.nodes.push(node);
@@ -346,7 +395,10 @@ pub(crate) unsafe fn document_to_c(doc: &yaml::Document, out: *mut yaml_document
         d.version_directive = match &doc.version_directive {
             Some(v) => {
                 let p = alloc_array::<yaml_version_directive_t>(1);
-                p.write(yaml_version_directive_t { major: v.major, minor: v.minor });
+                p.write(yaml_version_directive_t {
+                    major: v.major,
+                    minor: v.minor,
+                });
                 p
             }
             None => ptr::null_mut(),
@@ -371,7 +423,11 @@ pub(crate) unsafe fn document_from_c(d: *const yaml_document_t) -> Option<yaml::
             let mut p = d.nodes.start as *const yaml_node_t;
             while p < d.nodes.top as *const yaml_node_t {
                 let n = &*p;
-                let tag = if n.tag.is_null() { Vec::new() } else { cstr_bytes(n.tag).to_vec() };
+                let tag = if n.tag.is_null() {
+                    Vec::new()
+                } else {
+                    cstr_bytes(n.tag).to_vec()
+                };
                 let data = match n.r#type {
                     YAML_SCALAR_NODE => {
                         let s = n.data.scalar;
@@ -387,7 +443,10 @@ pub(crate) unsafe fn document_from_c(d: *const yaml_document_t) -> Option<yaml::
                         } else {
                             std::slice::from_raw_parts(s.items.start, s.items.len()).to_vec()
                         };
-                        yaml::NodeData::Sequence { items, style: sequence_style_from_c(s.style) }
+                        yaml::NodeData::Sequence {
+                            items,
+                            style: sequence_style_from_c(s.style),
+                        }
                     }
                     YAML_MAPPING_NODE => {
                         let s = n.data.mapping;
@@ -396,10 +455,16 @@ pub(crate) unsafe fn document_from_c(d: *const yaml_document_t) -> Option<yaml::
                         } else {
                             std::slice::from_raw_parts(s.pairs.start, s.pairs.len())
                                 .iter()
-                                .map(|p| yaml::NodePair { key: p.key, value: p.value })
+                                .map(|p| yaml::NodePair {
+                                    key: p.key,
+                                    value: p.value,
+                                })
                                 .collect()
                         };
-                        yaml::NodeData::Mapping { pairs, style: mapping_style_from_c(s.style) }
+                        yaml::NodeData::Mapping {
+                            pairs,
+                            style: mapping_style_from_c(s.style),
+                        }
                     }
                     _ => return None,
                 };
@@ -419,7 +484,9 @@ pub(crate) unsafe fn document_from_c(d: *const yaml_document_t) -> Option<yaml::
             let ok = match &node.data {
                 yaml::NodeData::Scalar { .. } => true,
                 yaml::NodeData::Sequence { items, .. } => items.iter().all(|&i| in_range(i)),
-                yaml::NodeData::Mapping { pairs, .. } => pairs.iter().all(|p| in_range(p.key) && in_range(p.value)),
+                yaml::NodeData::Mapping { pairs, .. } => {
+                    pairs.iter().all(|p| in_range(p.key) && in_range(p.value))
+                }
             };
             if !ok {
                 return None;
@@ -428,7 +495,10 @@ pub(crate) unsafe fn document_from_c(d: *const yaml_document_t) -> Option<yaml::
         let version_directive = if d.version_directive.is_null() {
             None
         } else {
-            Some(yaml::VersionDirective { major: (*d.version_directive).major, minor: (*d.version_directive).minor })
+            Some(yaml::VersionDirective {
+                major: (*d.version_directive).major,
+                minor: (*d.version_directive).minor,
+            })
         };
         Some(yaml::Document {
             nodes,

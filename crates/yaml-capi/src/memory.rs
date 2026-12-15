@@ -56,7 +56,8 @@ pub unsafe extern "C" fn yaml_string_extend(
     // SAFETY: the three pointers address the fields of one live string buffer (start <= pointer <= end).
     unsafe {
         let used = (*end as usize).wrapping_sub(*start as usize);
-        let new_start = yaml_realloc(*start as *mut c_void, used.wrapping_mul(2)) as *mut yaml_char_t;
+        let new_start =
+            yaml_realloc(*start as *mut c_void, used.wrapping_mul(2)) as *mut yaml_char_t;
         if new_start.is_null() {
             return 0;
         }
