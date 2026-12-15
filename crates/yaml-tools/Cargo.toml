@@ -1,0 +1,67 @@
+[package]
+name = "yaml-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Rust ports of every program in libyaml's tests/ directory (run-scanner, run-parser, ..., test-reader), behaving like the C ones."
+publish = false
+
+[lib]
+name = "yaml_tools"
+path = "src/lib.rs"
+
+[dependencies]
+yaml = { path = "../yaml" }
+
+[[bin]]
+name = "run-scanner"
+path = "src/bin/run-scanner.rs"
+
+[[bin]]
+name = "run-parser"
+path = "src/bin/run-parser.rs"
+
+[[bin]]
+name = "run-loader"
+path = "src/bin/run-loader.rs"
+
+[[bin]]
+name = "run-emitter"
+path = "src/bin/run-emitter.rs"
+
+[[bin]]
+name = "run-dumper"
+path = "src/bin/run-dumper.rs"
+
+[[bin]]
+name = "run-parser-test-suite"
+path = "src/bin/run-parser-test-suite.rs"
+
+[[bin]]
+name = "run-emitter-test-suite"
+path = "src/bin/run-emitter-test-suite.rs"
+
+[[bin]]
+name = "example-reformatter"
+path = "src/bin/example-reformatter.rs"
+
+[[bin]]
+name = "example-reformatter-alt"
+path = "src/bin/example-reformatter-alt.rs"
+
+[[bin]]
+name = "example-deconstructor"
+path = "src/bin/example-deconstructor.rs"
+
+[[bin]]
+name = "example-deconstructor-alt"
+path = "src/bin/example-deconstructor-alt.rs"
+
+[[bin]]
+name = "test-version"
+path = "src/bin/test-version.rs"
+
+[[bin]]
+name = "test-reader"
+path = "src/bin/test-reader.rs"

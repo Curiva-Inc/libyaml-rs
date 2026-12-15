@@ -1,6 +1,10 @@
 //! `cargo xtask <command>`: the repository's developer and test tooling. Nothing here is part of the port.
 
+mod cbuild;
+mod corpus;
 mod fetch;
+mod proc;
+mod upstream;
 mod util;
 
 use std::process::ExitCode;
@@ -18,6 +22,21 @@ const COMMANDS: &[(&str, Cmd, &str)] = &[
         "fetch-testsuite",
         fetch::testsuite,
         "yaml-test-suite data branch -> third_party/yaml-test-suite",
+    ),
+    (
+        "build-c",
+        cbuild::build_c,
+        "original C libyaml 0.2.5 + tests/*.c programs -> target/c-ref",
+    ),
+    (
+        "build-capi-tests",
+        cbuild::build_capi_tests,
+        "tests/*.c compiled unchanged against yaml-capi -> target/c-rs",
+    ),
+    (
+        "upstream-tests",
+        upstream::upstream_tests,
+        "libyaml's test programs: C vs C-on-Rust-capi vs Rust ports [--quick]",
     ),
 ];
 
