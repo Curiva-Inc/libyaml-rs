@@ -1,0 +1,15 @@
+[package]
+name = "yaml-capi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "C ABI over the yaml crate: exports every function of libyaml's yaml.h (cdylib + staticlib, lib name yaml_rs)."
+
+[lib]
+name = "yaml_rs"
+crate-type = ["cdylib", "staticlib", "rlib"]
+
+[dependencies]
+yaml = { path = "../yaml" }
+libc = "0.2"
