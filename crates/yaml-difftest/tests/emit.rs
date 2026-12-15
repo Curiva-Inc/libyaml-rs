@@ -38,6 +38,11 @@ fn bases() -> Bases {
             continue;
         }
         let events_of = Some(events_of);
+        // A few inputs (edge/tag1, tag28, tag31) decode to tags holding overlong UTF-8 (percent escapes are not
+        // validated by the scanner); the C event/document constructors refuse those, so no C caller can emit them.
+        if !events_constructible(&events_of.clone().unwrap()) {
+            continue;
+        }
         if let Some(e) = events_of {
             if e.len() <= 60_000 {
                 events.push((i.name.clone(), e));
@@ -81,7 +86,13 @@ fn emit_mutated_events() {
     let cases: Vec<(String, Vec<Event>, EmitOptions)> = (0..n)
         .map(|k| {
             let (name, base) = &b.events[rng.below(b.events.len())];
-            let events = mutate_events(&mut rng, base);
+            let mut events = mutate_events(&mut rng, base);
+            for _ in 0..50 {
+                if events_constructible(&events) {
+                    break;
+                }
+                events = mutate_events(&mut rng, base);
+            }
             let opts = c_safe_options(sample_options(&mut rng), events_size(&events));
             (format!("{name}#{k}"), events, opts)
         })
@@ -119,7 +130,13 @@ fn dump_mutated_documents() {
     let cases: Vec<(String, Vec<Document>, EmitOptions, bool)> = (0..n)
         .map(|k| {
             let (name, base) = &b.documents[rng.below(b.documents.len())];
-            let docs = mutate_documents(&mut rng, base);
+            let mut docs = mutate_documents(&mut rng, base);
+            for _ in 0..50 {
+                if documents_constructible(&docs) {
+                    break;
+                }
+                docs = mutate_documents(&mut rng, base);
+            }
             let opts = c_safe_options(sample_options(&mut rng), documents_size(&docs));
             (format!("{name}#{k}"), docs, opts, rng.chance(2))
         })

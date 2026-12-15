@@ -169,6 +169,7 @@ impl Stage {
         let skip = if skipped > 0 { format!(", {skipped} not comparable") } else { String::new() };
         println!("stage {}: {} cases compared, {} mismatches{}{}", self.name, compared, mism, skip, stopped);
         let failures = self.failures.into_inner().unwrap();
+        assert!(skipped == 0, "stage {}: {} cases were not comparable (a skipped case counts as a failure)", self.name, skipped);
         if mism > 0 {
             for f in failures.iter().take(10) {
                 println!("  MISMATCH {f}");

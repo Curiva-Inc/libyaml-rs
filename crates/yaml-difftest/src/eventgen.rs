@@ -380,3 +380,31 @@ pub fn max_depth(events: &[Event]) -> usize {
     }
     max
 }
+
+fn fresh_oracle_emitter() -> yaml_oracle::OracleEmitter {
+    let mut e = yaml_oracle::OracleEmitter::new();
+    e.set_output_string(1 << 16);
+    e
+}
+
+/// True if the C event constructors accept `event` (they refuse for instance invalid directives).
+pub fn constructible_event(event: &Event) -> bool {
+    let mut e = fresh_oracle_emitter();
+    let _ = e.emit(event.clone());
+    !e.last_construct_failed()
+}
+
+/// True if the C document constructors accept `doc`.
+pub fn constructible_document(doc: &Document) -> bool {
+    let mut e = fresh_oracle_emitter();
+    let _ = e.dump(doc.clone());
+    !e.last_construct_failed()
+}
+
+pub fn events_constructible(events: &[Event]) -> bool {
+    events.iter().all(constructible_event)
+}
+
+pub fn documents_constructible(docs: &[Document]) -> bool {
+    docs.iter().all(constructible_document)
+}
