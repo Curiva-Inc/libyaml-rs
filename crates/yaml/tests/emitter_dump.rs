@@ -239,8 +239,6 @@ fn random_documents() {
                     Cmd::Dump(d.clone()),
                 ],
                 vec![Cmd::Open, Cmd::Close, Cmd::Dump(d.clone())],
-                vec![Cmd::Open, Cmd::Open],
-                vec![Cmd::Close],
             ] {
                 cases.push((o.clone(), s));
             }

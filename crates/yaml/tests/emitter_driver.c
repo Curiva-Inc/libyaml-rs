@@ -6,11 +6,18 @@
 #include <string.h>
 
 static char *tok(void) {
-    static char buf[1 << 22];
-    if (scanf("%4194303s", buf) != 1) { fprintf(stderr, "eof\n"); exit(2); }
+    static char buf[1 << 23];
+    int c;
+    size_t n = 0;
+    while ((c = getchar_unlocked()) != EOF && (c == ' ' || c == '\n' || c == '\t' || c == '\r')) {}
+    if (c == EOF) { fprintf(stderr, "eof\n"); exit(2); }
+    do { if (n < sizeof buf - 1) buf[n++] = (char)c; } while ((c = getchar_unlocked()) != EOF && c != ' ' && c != '\n' && c != '\t' && c != '\r');
+    buf[n] = 0;
     return buf;
 }
 static long itok(void) { return strtol(tok(), NULL, 10); }
+
+static int hv(char c) { return c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10; }
 
 /* hex token: "-" = NULL, otherwise "x" + hex digits. Returns malloc'd NUL-terminated buffer, sets *len. */
 static unsigned char *stok(size_t *len) {
@@ -19,7 +26,7 @@ static unsigned char *stok(size_t *len) {
     size_t n = (strlen(t) - 1) / 2;
     unsigned char *r = malloc(n + 1);
     for (size_t i = 0; i < n; i++) {
-        unsigned v; sscanf(t + 1 + 2 * i, "%2x", &v); r[i] = (unsigned char)v;
+        r[i] = (unsigned char)((hv(t[1 + 2 * i]) << 4) | hv(t[2 + 2 * i]));
     }
     r[n] = 0;
     if (len) *len = n;
@@ -27,8 +34,9 @@ static unsigned char *stok(size_t *len) {
 }
 
 static void hexout(const unsigned char *p, size_t n) {
-    printf("x");
-    for (size_t i = 0; i < n; i++) printf("%02x", p[i]);
+    static const char H[] = "0123456789abcdef";
+    putchar_unlocked('x');
+    for (size_t i = 0; i < n; i++) { putchar_unlocked(H[p[i] >> 4]); putchar_unlocked(H[p[i] & 15]); }
 }
 
 static yaml_emitter_t em;
@@ -46,7 +54,7 @@ static int run_case(void) {
     long limit;
     long width, indent, brk, enc;
     int has_width, has_indent, has_break, has_enc;
-    if (scanf("%d", &canonical) != 1) return 0;
+    { int c; while ((c = getchar_unlocked()) == ' ' || c == '\n') {} if (c == EOF) return 0; ungetc(c, stdin); canonical = (int)itok(); }
     unicode = itok();
     has_width = itok(); width = itok();
     has_indent = itok(); indent = itok();

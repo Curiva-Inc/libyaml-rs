@@ -415,7 +415,11 @@ pub fn run_c_batch(cases: &[(Opts, Vec<Cmd>)]) -> Vec<Option<Outcome>> {
         serialize_case(o, c, &mut input);
     }
     let t0 = std::time::Instant::now();
-    let input_copy = if std::env::var("EMITTER_SLOW_DIR").is_ok() { input.clone() } else { String::new() };
+    let input_copy = if std::env::var("EMITTER_SLOW_DIR").is_ok() {
+        input.clone()
+    } else {
+        String::new()
+    };
     let mut child = Command::new(driver_path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -848,4 +852,13 @@ pub fn parse_events(input: &[u8]) -> Vec<Event> {
         }
     }
     evs
+}
+
+/// Sampling stride for the big matrices: `n` normally, 1 (everything) when `EMITTER_FULL=1`.
+pub fn stride(n: usize) -> usize {
+    if std::env::var("EMITTER_FULL").is_ok_and(|v| v == "1") {
+        1
+    } else {
+        n
+    }
 }

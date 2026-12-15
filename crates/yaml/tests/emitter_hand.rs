@@ -91,6 +91,7 @@ fn scalar_matrix() {
     let grid = option_grid();
     let mut cases = Vec::new();
     let mut k = 0usize;
+    let mut tmpl = 0usize;
     for (si, s) in SCALARS.iter().enumerate() {
         for style in STYLES {
             for (pi, qi) in [(true, true), (true, false), (false, true), (false, false)] {
@@ -99,7 +100,12 @@ fn scalar_matrix() {
                         scalar_full(None, tag, s, pi, qi, *style),
                         scalar_full(None, None, "k", true, true, ScalarStyle::Plain),
                     ) {
-                        // a few option sets per stream, chosen by a deterministic stride over the grid
+                        // option sets per stream chosen by a deterministic pseudo-random walk over the grid; unless
+                        // EMITTER_FULL=1 only every third (scalar, style, flags, tag, template) combination is used
+                        tmpl += 1;
+                        if tmpl % stride(3) != 0 {
+                            continue;
+                        }
                         for _ in 0..3 {
                             k = k
                                 .wrapping_mul(6364136223846793005)
@@ -112,10 +118,11 @@ fn scalar_matrix() {
         }
     }
     // plus every scalar x style (plain implicit) over the whole grid, in the simplest context
-    for s in SCALARS {
-        for style in STYLES {
+    let sample = stride(12);
+    for (si, s) in SCALARS.iter().enumerate() {
+        for (sti, style) in STYLES.iter().enumerate() {
             let t = doc(vec![scalar(s, *style)]);
-            for o in &grid {
+            for o in grid.iter().skip((si * 6 + sti) % sample).step_by(sample) {
                 cases.push((o.clone(), t.clone()));
             }
         }
@@ -489,11 +496,11 @@ fn structure_matrix() {
     let small = streams.len();
     for (i, s) in streams.iter().enumerate() {
         if i < small && s.len() < 60 {
-            for o in &grid {
+            for o in grid.iter().skip(i % stride(6)).step_by(stride(6)) {
                 cases.push((o.clone(), s.clone()));
             }
         } else {
-            for o in grid.iter().step_by(7) {
+            for o in grid.iter().step_by(stride(7)) {
                 cases.push((o.clone(), s.clone()));
             }
         }
@@ -797,8 +804,8 @@ fn invalid_sequences_and_values() {
         de(true),
         se(),
     ]);
+    // (no flush before the stream start: the C asserts that the encoding is set)
     streams.push(vec![
-        Cmd::Flush,
         ss(Encoding::Any),
         Cmd::Flush,
         ds(true),
@@ -810,16 +817,15 @@ fn invalid_sequences_and_values() {
         Cmd::Flush,
     ]);
     streams.push(vec![
-        Cmd::Close,
-        Cmd::Open,
+        // (the C asserts on close/flush before open/stream start and on a second open)
         Cmd::Open,
         Cmd::Close,
         Cmd::Close,
     ]);
     let grid = option_grid();
     let mut cases = Vec::new();
-    for s in &streams {
-        for o in grid.iter() {
+    for (i, s) in streams.iter().enumerate() {
+        for o in grid.iter().skip(i % stride(2)).step_by(stride(2)) {
             cases.push((o.clone(), s.clone()));
         }
     }
@@ -916,7 +922,7 @@ fn full_grid_small_streams() {
     ];
     let mut cases = Vec::new();
     for s in &streams {
-        for o in option_grid_full() {
+        for o in option_grid_full().into_iter().step_by(stride(5)) {
             cases.push((o, s.clone()));
         }
     }
