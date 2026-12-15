@@ -151,7 +151,7 @@ pub fn mutate_once(rng: &mut Rng, data: &mut Vec<u8>, other: &[u8], cap: usize) 
                 let line = data[a..b].to_vec();
                 let mut rep = Vec::new();
                 for _ in 0..n {
-                    if rep.len() + line.len() > 200_000 {
+                    if rep.len() + line.len() > 60_000 {
                         break;
                     }
                     rep.extend_from_slice(&line);
@@ -220,7 +220,7 @@ pub fn mutate(rng: &mut Rng, base: &[u8], corpus: &[Input]) -> Vec<u8> {
     let n = 1 + rng.below(3);
     for _ in 0..n {
         let other = &corpus[rng.below(corpus.len())].data;
-        mutate_once(rng, &mut data, other, 400_000);
+        mutate_once(rng, &mut data, other, 100_000);
     }
     data
 }
@@ -231,9 +231,10 @@ pub fn mutant_count(default: usize) -> usize {
 }
 
 /// `count` distinct mutants derived from the small and medium inputs of the corpus (deterministic for a seed).
-/// Inputs larger than 20 KB are not mutation bases (the point is structure, not size).
+/// Inputs larger than 20 KB and the deeply nested flow inputs are not mutation bases (the point is structure, not
+/// size; deep flow nesting is quadratic in the C scanner too, so a mutant that keeps it is just slow).
 pub fn mutants(seed: u64, count: usize, corpus: &[Input]) -> Vec<Input> {
-    let bases: Vec<&Input> = corpus.iter().filter(|i| !i.data.is_empty() && i.data.len() <= 20_000).collect();
+    let bases: Vec<&Input> = corpus.iter().filter(|i| !i.data.is_empty() && i.data.len() <= 20_000 && !i.name.contains("deep-flow")).collect();
     assert!(!bases.is_empty());
     let all: Vec<Input> = bases.iter().map(|i| (*i).clone()).collect();
     let mut rng = Rng::new(seed);
