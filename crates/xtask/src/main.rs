@@ -4,6 +4,7 @@ mod cbuild;
 mod corpus;
 mod fetch;
 mod proc;
+mod testall;
 mod upstream;
 mod util;
 
@@ -37,6 +38,11 @@ const COMMANDS: &[(&str, Cmd, &str)] = &[
         "upstream-tests",
         upstream::upstream_tests,
         "libyaml's test programs: C vs C-on-Rust-capi vs Rust ports [--quick]",
+    ),
+    (
+        "test-all",
+        testall::test_all,
+        "whole-workspace gate: fmt, clippy -D warnings, tests, upstream-tests, fuzz smoke [--quick] [--keep-going] [--skip STAGE]",
     ),
 ];
 

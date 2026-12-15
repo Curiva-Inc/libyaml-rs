@@ -82,12 +82,19 @@ pub fn build_c(_args: &[String]) -> Result<()> {
     }
     let archive = out.join("libyaml.a");
     let _ = std::fs::remove_file(&archive);
-    run(Command::new("ar")
-        .arg("rcs")
-        .arg(&archive)
-        .args(&objects))?;
-    compile_tests(&lib, &out, &archive, &["-DYAML_DECLARE_STATIC", "-I../include"], &[])?;
-    println!("build-c: libyaml 0.2.5 and {} programs in {}", PROGRAMS.len(), out.display());
+    run(Command::new("ar").arg("rcs").arg(&archive).args(&objects))?;
+    compile_tests(
+        &lib,
+        &out,
+        &archive,
+        &["-DYAML_DECLARE_STATIC", "-I../include"],
+        &[],
+    )?;
+    println!(
+        "build-c: libyaml 0.2.5 and {} programs in {}",
+        PROGRAMS.len(),
+        out.display()
+    );
     Ok(())
 }
 
@@ -117,9 +124,11 @@ fn compile_tests(
 pub fn build_capi_tests(_args: &[String]) -> Result<()> {
     let lib = libyaml_dir()?;
     let root = root();
-    run(Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "yaml-capi"]))?;
+    run(
+        Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+            .current_dir(&root)
+            .args(["build", "--release", "-p", "yaml-capi"]),
+    )?;
     let archive = ["libyaml_rs.a", "libyaml_capi.a", "libyaml.a"]
         .iter()
         .map(|n| root.join("target/release").join(n))

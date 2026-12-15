@@ -93,7 +93,11 @@ fn utf16(data: &[u8], big: bool, bom: bool) -> Vec<u8> {
         out.extend_from_slice(if big { &[0xFE, 0xFF] } else { &[0xFF, 0xFE] });
     }
     for u in s.encode_utf16() {
-        let b = if big { u.to_be_bytes() } else { u.to_le_bytes() };
+        let b = if big {
+            u.to_be_bytes()
+        } else {
+            u.to_le_bytes()
+        };
         out.extend_from_slice(&b);
     }
     out

@@ -30,13 +30,26 @@ struct Cfg {
     threads: usize,
 }
 
-fn run_impl(cfg: &Cfg, imp: &Impl, prog: &str, args: &[OsString], stdin: Option<&Path>, slot: usize) -> Outcome {
+fn run_impl(
+    cfg: &Cfg,
+    imp: &Impl,
+    prog: &str,
+    args: &[OsString],
+    stdin: Option<&Path>,
+    slot: usize,
+) -> Outcome {
     let cwd = cfg.tmp.join(format!("t{slot}"));
     let _ = std::fs::create_dir_all(&cwd);
     proc::run(&imp.dir.join(prog), prog, args, stdin, &cwd, cfg.timeout)
 }
 
-fn run_all(cfg: &Cfg, prog: &str, args: &[OsString], stdin: Option<&Path>, slot: usize) -> Vec<Outcome> {
+fn run_all(
+    cfg: &Cfg,
+    prog: &str,
+    args: &[OsString],
+    stdin: Option<&Path>,
+    slot: usize,
+) -> Vec<Outcome> {
     cfg.impls
         .iter()
         .map(|i| run_impl(cfg, i, prog, args, stdin, slot))
@@ -73,9 +86,16 @@ fn show(b: &[u8]) -> String {
 /// A description of the first difference between two outcomes, or `None` if they are identical.
 fn first_diff(a: &Outcome, b: &Outcome) -> Option<String> {
     if a.status != b.status {
-        return Some(format!("status {} vs {}", a.status.describe(), b.status.describe()));
+        return Some(format!(
+            "status {} vs {}",
+            a.status.describe(),
+            b.status.describe()
+        ));
     }
-    for (what, x, y) in [("stdout", &a.stdout, &b.stdout), ("stderr", &a.stderr, &b.stderr)] {
+    for (what, x, y) in [
+        ("stdout", &a.stdout, &b.stdout),
+        ("stderr", &a.stderr, &b.stderr),
+    ] {
         if x != y {
             let n = x.iter().zip(y.iter()).take_while(|(p, q)| p == q).count();
             let lo = n.saturating_sub(40);
@@ -116,7 +136,10 @@ fn section_library(cfg: &Cfg) -> bool {
         for (i, o) in outs.iter().enumerate().skip(1) {
             if let Some(d) = first_diff(&outs[0], o) {
                 identical = false;
-                println!("  {prog}: {} differs from {}: {d}", cfg.impls[i].name, cfg.impls[0].name);
+                println!(
+                    "  {prog}: {} differs from {}: {d}",
+                    cfg.impls[i].name, cfg.impls[0].name
+                );
             }
         }
         ok &= identical;
@@ -144,7 +167,10 @@ fn suite_cases(suite: &Path) -> Vec<SuiteCase> {
     if let Ok(rd) = std::fs::read_dir(suite) {
         for e in rd.filter_map(|e| e.ok()) {
             let id = e.file_name().to_string_lossy().into_owned();
-            if e.path().is_dir() && id.chars().any(|c| c.is_ascii_digit()) && e.path().join("in.yaml").exists() {
+            if e.path().is_dir()
+                && id.chars().any(|c| c.is_ascii_digit())
+                && e.path().join("in.yaml").exists()
+            {
                 v.push(SuiteCase { id, dir: e.path() });
             }
         }
@@ -188,9 +214,21 @@ fn section_suite(cfg: &Cfg, label: &str, suite: &Path) -> (SuiteResult, bool) {
         let in_yaml = case.dir.join("in.yaml");
         let test_event = case.dir.join("test.event");
         let has_error = case.dir.join("error").exists();
-        let parser_outs = run_all(cfg, "run-parser-test-suite", &[in_yaml.clone().into()], None, slot);
+        let parser_outs = run_all(
+            cfg,
+            "run-parser-test-suite",
+            &[in_yaml.clone().into()],
+            None,
+            slot,
+        );
         let emit_outs = if test_event.exists() {
-            Some(run_all(cfg, "run-emitter-test-suite", &[test_event.clone().into()], None, slot))
+            Some(run_all(
+                cfg,
+                "run-emitter-test-suite",
+                &[test_event.clone().into()],
+                None,
+                slot,
+            ))
         } else {
             None
         };
@@ -264,13 +302,24 @@ fn section_suite(cfg: &Cfg, label: &str, suite: &Path) -> (SuiteResult, bool) {
     });
     let r = res.into_inner().unwrap();
     let mut pass = r.cross_diff == 0 && r.crashed == 0;
-    for (kind, name) in ["libyaml-parser", "libyaml-emitter", "libyaml-parser-error"].iter().enumerate() {
+    for (kind, name) in ["libyaml-parser", "libyaml-emitter", "libyaml-parser-error"]
+        .iter()
+        .enumerate()
+    {
         for (k, imp) in cfg.impls.iter().enumerate() {
             let t = &r.tap[k][kind];
             let fl = if t.failing.is_empty() {
                 String::new()
             } else {
-                format!("  failing: {}", t.failing.iter().take(12).cloned().collect::<Vec<_>>().join(" "))
+                format!(
+                    "  failing: {}",
+                    t.failing
+                        .iter()
+                        .take(12)
+                        .cloned()
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                )
             };
             println!(
                 "  {name:<21} {:<6} ok {:>3}  not ok {:>3}  skipped {:>3}{fl}",
@@ -327,13 +376,23 @@ fn yaml_jobs(path: &Path, jobs: &mut Vec<Job>) {
     let p: OsString = path.into();
     let label = path.display().to_string();
     for prog in ["run-scanner", "run-parser", "run-loader"] {
-        jobs.push(Job { prog, args: vec![p.clone()], stdin: None, label: label.clone() });
+        jobs.push(Job {
+            prog,
+            args: vec![p.clone()],
+            stdin: None,
+            label: label.clone(),
+        });
     }
     for prog in ["run-emitter", "run-dumper"] {
         for o in opt_sets() {
             let mut args: Vec<OsString> = o.iter().map(|s| os(s)).collect();
             args.push(p.clone());
-            jobs.push(Job { prog, args, stdin: None, label: label.clone() });
+            jobs.push(Job {
+                prog,
+                args,
+                stdin: None,
+                label: label.clone(),
+            });
         }
     }
     for flow in [None, Some("on"), Some("off"), Some("keep")] {
@@ -343,7 +402,12 @@ fn yaml_jobs(path: &Path, jobs: &mut Vec<Job>) {
             args.push(os(f));
         }
         args.push(p.clone());
-        jobs.push(Job { prog: "run-parser-test-suite", args, stdin: None, label: label.clone() });
+        jobs.push(Job {
+            prog: "run-parser-test-suite",
+            args,
+            stdin: None,
+            label: label.clone(),
+        });
     }
     jobs.push(Job {
         prog: "run-parser-test-suite",
@@ -382,7 +446,12 @@ fn event_jobs(path: &Path, jobs: &mut Vec<Job>) {
     for o in sets {
         let mut args: Vec<OsString> = o.iter().map(|s| os(s)).collect();
         args.push(p.clone());
-        jobs.push(Job { prog: "run-emitter-test-suite", args, stdin: None, label: label.clone() });
+        jobs.push(Job {
+            prog: "run-emitter-test-suite",
+            args,
+            stdin: None,
+            label: label.clone(),
+        });
     }
     jobs.push(Job {
         prog: "run-emitter-test-suite",
@@ -397,7 +466,12 @@ fn cli_jobs(jobs: &mut Vec<Job>, some_yaml: &Path, some_event: &Path) {
     let y: OsString = some_yaml.into();
     let e: OsString = some_event.into();
     let none = |prog: &'static str, args: Vec<OsString>, jobs: &mut Vec<Job>| {
-        jobs.push(Job { prog, args: args.clone(), stdin: None, label: format!("cli {args:?}") });
+        jobs.push(Job {
+            prog,
+            args: args.clone(),
+            stdin: None,
+            label: format!("cli {args:?}"),
+        });
         jobs.push(Job {
             prog,
             args: args.clone(),
@@ -421,7 +495,11 @@ fn cli_jobs(jobs: &mut Vec<Job>, some_yaml: &Path, some_event: &Path) {
         none(prog, vec![os("/")], jobs);
     }
     for prog in ["run-parser-test-suite", "run-emitter-test-suite"] {
-        let f = if prog == "run-parser-test-suite" { y.clone() } else { e.clone() };
+        let f = if prog == "run-parser-test-suite" {
+            y.clone()
+        } else {
+            e.clone()
+        };
         for args in [
             vec![],
             vec![os("-h")],
@@ -459,10 +537,7 @@ fn cli_jobs(jobs: &mut Vec<Job>, some_yaml: &Path, some_event: &Path) {
 
 fn dedupe_by_content(paths: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut seen = std::collections::HashSet::new();
-    paths
-        .into_iter()
-        .filter(|p| seen.insert(read(p)))
-        .collect()
+    paths.into_iter().filter(|p| seen.insert(read(p))).collect()
 }
 
 fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> Result<bool> {
@@ -477,7 +552,10 @@ fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> 
     // Base inputs.
     let mut yaml: Vec<PathBuf> = Vec::new();
     let mut events: Vec<PathBuf> = Vec::new();
-    for suite in ["third_party/yaml-test-suite", "third_party/yaml-test-suite-pinned"] {
+    for suite in [
+        "third_party/yaml-test-suite",
+        "third_party/yaml-test-suite-pinned",
+    ] {
         let d = root.join(suite);
         yaml.extend(corpus::find_named(&d, "in.yaml"));
         events.extend(corpus::find_named(&d, "test.event"));
@@ -511,7 +589,14 @@ fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> 
     let ref_impl = &cfg.impls[0];
     let derived: Mutex<Vec<(usize, Vec<u8>)>> = Mutex::new(vec![]);
     par_for(&all_yaml, cfg.threads, |slot, i, p| {
-        let o = run_impl(cfg, ref_impl, "run-parser-test-suite", &[os("--flow"), os("keep"), p.clone().into()], None, slot);
+        let o = run_impl(
+            cfg,
+            ref_impl,
+            "run-parser-test-suite",
+            &[os("--flow"), os("keep"), p.clone().into()],
+            None,
+            slot,
+        );
         if o.status == Status::Exit(0) && !o.stdout.is_empty() {
             derived.lock().unwrap().push((i, o.stdout));
         }
@@ -547,7 +632,14 @@ fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> 
         let p = work.join(format!("events/e{produced:05}.event"));
         std::fs::write(&p, &m).map_err(|e| e.to_string())?;
         // The C program has undefined behaviour (memcpy with a negative size) on some lines; skip those mutants.
-        let o = run_impl(cfg, ref_impl, "run-emitter-test-suite", &[p.clone().into()], None, 0);
+        let o = run_impl(
+            cfg,
+            ref_impl,
+            "run-emitter-test-suite",
+            &[p.clone().into()],
+            None,
+            0,
+        );
         if o.status == Status::Signal(11) || o.status == Status::Signal(7) {
             skipped_ub += 1;
             continue;
@@ -570,7 +662,11 @@ fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> 
         event_jobs(p, &mut jobs);
     }
     cli_jobs(&mut jobs, &yaml[0], &events[0]);
-    println!("   {} jobs x {} implementations", jobs.len(), cfg.impls.len());
+    println!(
+        "   {} jobs x {} implementations",
+        jobs.len(),
+        cfg.impls.len()
+    );
 
     let stats: Mutex<BTreeMap<&'static str, Stats>> = Mutex::new(BTreeMap::new());
     let diff_files = AtomicUsize::new(0);
@@ -579,7 +675,11 @@ fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> 
         let mut problems: Vec<String> = Vec::new();
         for (k, o) in outs.iter().enumerate() {
             if o.crashed() {
-                problems.push(format!("{} CRASHED: {}", cfg.impls[k].name, o.status.describe()));
+                problems.push(format!(
+                    "{} CRASHED: {}",
+                    cfg.impls[k].name,
+                    o.status.describe()
+                ));
             }
             if k > 0 && !same(&outs[0], o) {
                 problems.push(format!(
@@ -640,7 +740,13 @@ fn section_corpus(cfg: &Cfg, quick: bool, mutants: Option<usize>, seed: u64) -> 
             pass = false;
         }
         for d in &s.diffs {
-            println!("  first problems:\n{}", d.lines().map(|l| format!("    {l}")).collect::<Vec<_>>().join("\n"));
+            println!(
+                "  first problems:\n{}",
+                d.lines()
+                    .map(|l| format!("    {l}"))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            );
         }
     }
     println!(
@@ -663,8 +769,19 @@ pub fn upstream_tests(args: &[String]) -> Result<()> {
         match a.as_str() {
             "--quick" => quick = true,
             "--allow-incomplete" => allow_incomplete = true,
-            "--mutants" => mutants = Some(it.next().and_then(|v| v.parse().ok()).ok_or("--mutants needs a number")?),
-            "--seed" => seed = it.next().and_then(|v| v.parse().ok()).ok_or("--seed needs a number")?,
+            "--mutants" => {
+                mutants = Some(
+                    it.next()
+                        .and_then(|v| v.parse().ok())
+                        .ok_or("--mutants needs a number")?,
+                )
+            }
+            "--seed" => {
+                seed = it
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .ok_or("--seed needs a number")?
+            }
             other => return Err(format!("unknown option {other}")),
         }
     }
@@ -673,14 +790,26 @@ pub fn upstream_tests(args: &[String]) -> Result<()> {
     // The pinned suite (the one upstream's conf/pin.tsv names for 0.2.5): data-2020-02-11.
     let pinned = root.join("third_party/yaml-test-suite-pinned");
     if !pinned.join("229Q").exists() {
-        println!("fetching yaml-test-suite tag data-2020-02-11 -> {}", pinned.display());
+        println!(
+            "fetching yaml-test-suite tag data-2020-02-11 -> {}",
+            pinned.display()
+        );
         let _ = std::fs::remove_dir_all(&pinned);
         let st = Command::new("git")
-            .args(["clone", "--depth", "1", "--branch", "data-2020-02-11", "https://github.com/yaml/yaml-test-suite"])
+            .args([
+                "clone",
+                "--depth",
+                "1",
+                "--branch",
+                "data-2020-02-11",
+                "https://github.com/yaml/yaml-test-suite",
+            ])
             .arg(&pinned)
             .status();
         if !matches!(st, Ok(s) if s.success()) {
-            println!("warning: could not fetch the pinned test suite; running the latest data only");
+            println!(
+                "warning: could not fetch the pinned test suite; running the latest data only"
+            );
         }
     }
 
@@ -695,23 +824,45 @@ pub fn upstream_tests(args: &[String]) -> Result<()> {
             false
         }
     };
-    run(Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .current_dir(&root)
-        .args(["build", "--release", "-p", "yaml-tools"]))?;
+    run(
+        Command::new(std::env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
+            .current_dir(&root)
+            .args(["build", "--release", "-p", "yaml-tools"]),
+    )?;
 
-    let mut impls = vec![Impl { name: "c-ref", dir: cbuild::c_ref_dir() }];
+    let mut impls = vec![Impl {
+        name: "c-ref",
+        dir: cbuild::c_ref_dir(),
+    }];
     if capi_ok {
-        impls.push(Impl { name: "c-capi", dir: cbuild::c_rs_dir() });
+        impls.push(Impl {
+            name: "c-capi",
+            dir: cbuild::c_rs_dir(),
+        });
     }
-    impls.push(Impl { name: "rust", dir: root.join("target/release") });
+    impls.push(Impl {
+        name: "rust",
+        dir: root.join("target/release"),
+    });
     let tmp = root.join("target/upstream-tests/tmp");
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
-    let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
-    let cfg = Cfg { impls, tmp, timeout: Duration::from_secs(10), threads };
+    let threads = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4);
+    let cfg = Cfg {
+        impls,
+        tmp,
+        timeout: Duration::from_secs(10),
+        threads,
+    };
     println!(
         "implementations: {}",
-        cfg.impls.iter().map(|i| format!("{} ({})", i.name, i.dir.display())).collect::<Vec<_>>().join(", ")
+        cfg.impls
+            .iter()
+            .map(|i| format!("{} ({})", i.name, i.dir.display()))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
 
     let mut pass = section_library(&cfg);

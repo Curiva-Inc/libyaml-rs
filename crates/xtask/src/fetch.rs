@@ -26,7 +26,9 @@ pub fn oracle(args: &[String]) -> Result<()> {
     run(git(&dest).args(["checkout", "-q", TAG]))?;
     let got = rev_parse(&dest)?;
     if got != COMMIT {
-        return Err(format!("libyaml {TAG} resolved to {got}, expected {COMMIT}"));
+        return Err(format!(
+            "libyaml {TAG} resolved to {got}, expected {COMMIT}"
+        ));
     }
     println!("oracle at {got} ({TAG})");
     Ok(())
@@ -35,7 +37,9 @@ pub fn oracle(args: &[String]) -> Result<()> {
 /// The yaml-test-suite `data` branch into `third_party/yaml-test-suite` (test corpus only).
 pub fn testsuite(args: &[String]) -> Result<()> {
     if !args.is_empty() {
-        return Err(format!("fetch-testsuite: takes no arguments (got {args:?})"));
+        return Err(format!(
+            "fetch-testsuite: takes no arguments (got {args:?})"
+        ));
     }
     let here = root();
     let dest = here.join("third_party/yaml-test-suite");
