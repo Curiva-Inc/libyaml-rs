@@ -23,9 +23,8 @@
 //! * DEVIATION: `yaml_document_append_*` and the setters that the C guards with `assert` (second `set_input`,
 //!   invalid node ids, NULL arguments) return 0 / do nothing instead of aborting.
 //! * DEVIATION: allocation failure aborts the process (Rust semantics) instead of reporting `YAML_MEMORY_ERROR`.
-//! * DEVIATION: `yaml_parser_fetch_more_tokens` cannot reach the scanner's private token queue through the safe
-//!   API; it only reports whether the parser is error-free. The queue is not visible to C anyway (it lives in
-//!   the Rust object, not in `parser->tokens`).
+//! * `yaml_parser_fetch_more_tokens` runs the Rust scanner; the token queue itself lives in the Rust object and is
+//!   not visible in `parser->tokens`.
 //! * `yaml_parser_t` fields that mirror private Rust state (`raw_buffer`, `tokens`, `indents`, `states`, ...) are
 //!   not populated; only the documented public fields are.
 

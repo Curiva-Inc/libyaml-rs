@@ -23,7 +23,7 @@ fn child_at(node: &Node, pos: usize) -> Option<NodeItem> {
         NodeData::Mapping { pairs, .. } => {
             pairs
                 .get(pos / 2)
-                .map(|p| if pos % 2 == 0 { p.key } else { p.value })
+                .map(|p| if pos.is_multiple_of(2) { p.key } else { p.value })
         }
     }
 }

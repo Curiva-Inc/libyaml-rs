@@ -333,15 +333,19 @@ pub unsafe extern "C" fn yaml_parser_update_buffer(
     })
 }
 
-/// C: `yaml_parser_fetch_more_tokens` (src/scanner.c). See the DEVIATION note in the crate docs: the token queue
-/// is private to the Rust scanner, so this only reports whether the parser is still error-free.
+/// C: `yaml_parser_fetch_more_tokens` (src/scanner.c).
 #[no_mangle]
 pub unsafe extern "C" fn yaml_parser_fetch_more_tokens(parser: *mut yaml_parser_t) -> c_int {
     guard_parser(parser, 0, || {
         // SAFETY: `parser` is valid.
         unsafe {
             let Some(st) = state(parser) else { return 0 };
-            (!st.panicked && st.parser.error().kind == yaml::ErrorType::NoError) as c_int
+            if st.panicked {
+                return 0;
+            }
+            let r = st.parser.scanner_fetch_more_tokens();
+            sync_out(parser, st);
+            r.is_ok() as c_int
         }
     })
 }

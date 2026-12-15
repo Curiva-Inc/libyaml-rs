@@ -2444,3 +2444,11 @@ impl Parser {
         Ok(token)
     }
 }
+
+impl Parser {
+    /// The public face of `yaml_parser_fetch_more_tokens`, for the C ABI crate.
+    #[doc(hidden)]
+    pub fn scanner_fetch_more_tokens(&mut self) -> Result<(), Error> {
+        self.fetch_more_tokens().map_err(|_| self.fail_error())
+    }
+}
