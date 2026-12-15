@@ -11,10 +11,14 @@ pub struct VersionDirective {
 }
 
 /// C: `yaml_tag_directive_t`.
+///
+/// `prefix` is a byte string: the C scanner decodes `%XX` escapes of a tag URI into arbitrary bytes (it checks the
+/// UTF-8 lead/trail byte shape but not overlong forms, surrogates or values above U+10FFFF), so a tag need not be
+/// valid UTF-8. Handles are ASCII.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct TagDirective {
     pub handle: String,
-    pub prefix: String,
+    pub prefix: Vec<u8>,
 }
 
 /// C: `yaml_encoding_t`.
@@ -104,7 +108,7 @@ pub enum TokenData {
     },
     TagDirective {
         handle: String,
-        prefix: String,
+        prefix: Vec<u8>,
     },
     DocumentStart,
     DocumentEnd,
@@ -127,7 +131,7 @@ pub enum TokenData {
     },
     Tag {
         handle: String,
-        suffix: String,
+        suffix: Vec<u8>,
     },
     Scalar {
         value: String,
@@ -167,7 +171,7 @@ pub enum EventData {
     },
     Scalar {
         anchor: Option<String>,
-        tag: Option<String>,
+        tag: Option<Vec<u8>>,
         value: String,
         plain_implicit: bool,
         quoted_implicit: bool,
@@ -175,14 +179,14 @@ pub enum EventData {
     },
     SequenceStart {
         anchor: Option<String>,
-        tag: Option<String>,
+        tag: Option<Vec<u8>>,
         implicit: bool,
         style: SequenceStyle,
     },
     SequenceEnd,
     MappingStart {
         anchor: Option<String>,
-        tag: Option<String>,
+        tag: Option<Vec<u8>>,
         implicit: bool,
         style: MappingStyle,
     },
@@ -240,7 +244,8 @@ pub enum NodeData {
 /// C: `yaml_node_t`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node {
-    pub tag: String,
+    /// A byte string, like event tags (see [`TagDirective`]).
+    pub tag: Vec<u8>,
     pub data: NodeData,
     pub start_mark: Mark,
     pub end_mark: Mark,

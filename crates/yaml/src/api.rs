@@ -190,7 +190,7 @@ impl Event {
     ) -> Event {
         Event::make(EventData::Scalar {
             anchor: anchor.map(str::to_string),
-            tag: tag.map(str::to_string),
+            tag: tag.map(|t| t.as_bytes().to_vec()),
             value: value.to_string(),
             plain_implicit,
             quoted_implicit,
@@ -207,7 +207,7 @@ impl Event {
     ) -> Event {
         Event::make(EventData::SequenceStart {
             anchor: anchor.map(str::to_string),
-            tag: tag.map(str::to_string),
+            tag: tag.map(|t| t.as_bytes().to_vec()),
             implicit,
             style,
         })
@@ -227,7 +227,7 @@ impl Event {
     ) -> Event {
         Event::make(EventData::MappingStart {
             anchor: anchor.map(str::to_string),
-            tag: tag.map(str::to_string),
+            tag: tag.map(|t| t.as_bytes().to_vec()),
             implicit,
             style,
         })
@@ -276,7 +276,7 @@ impl Document {
     /// C: `yaml_document_add_scalar`. Returns the new node's 1-based index.
     pub fn add_scalar(&mut self, tag: Option<&str>, value: &str, style: ScalarStyle) -> NodeItem {
         self.push_node(Node {
-            tag: tag.unwrap_or(DEFAULT_SCALAR_TAG).to_string(),
+            tag: tag.unwrap_or(DEFAULT_SCALAR_TAG).as_bytes().to_vec(),
             data: NodeData::Scalar { value: value.to_string(), style },
             start_mark: Mark::default(),
             end_mark: Mark::default(),
@@ -286,7 +286,7 @@ impl Document {
     /// C: `yaml_document_add_sequence`.
     pub fn add_sequence(&mut self, tag: Option<&str>, style: SequenceStyle) -> NodeItem {
         self.push_node(Node {
-            tag: tag.unwrap_or(DEFAULT_SEQUENCE_TAG).to_string(),
+            tag: tag.unwrap_or(DEFAULT_SEQUENCE_TAG).as_bytes().to_vec(),
             data: NodeData::Sequence { items: Vec::new(), style },
             start_mark: Mark::default(),
             end_mark: Mark::default(),
@@ -296,7 +296,7 @@ impl Document {
     /// C: `yaml_document_add_mapping`.
     pub fn add_mapping(&mut self, tag: Option<&str>, style: MappingStyle) -> NodeItem {
         self.push_node(Node {
-            tag: tag.unwrap_or(DEFAULT_MAPPING_TAG).to_string(),
+            tag: tag.unwrap_or(DEFAULT_MAPPING_TAG).as_bytes().to_vec(),
             data: NodeData::Mapping { pairs: Vec::new(), style },
             start_mark: Mark::default(),
             end_mark: Mark::default(),
