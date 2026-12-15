@@ -1,6 +1,6 @@
-target/
-oracle/
-third_party/
+target
+oracle
+third_party
 corpus/
 out-*/
 fuzz-findings/
