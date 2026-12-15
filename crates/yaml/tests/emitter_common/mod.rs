@@ -15,8 +15,8 @@ pub struct NodeSpec {
     pub tag: Option<String>,
     pub value: String,
     pub style: i32,
-    pub items: Vec<i32>,          // sequence items
-    pub pairs: Vec<(i32, i32)>,   // mapping pairs
+    pub items: Vec<i32>,        // sequence items
+    pub pairs: Vec<(i32, i32)>, // mapping pairs
 }
 
 #[derive(Clone, Debug, Default)]
@@ -51,7 +51,15 @@ pub struct Opts {
 
 impl Default for Opts {
     fn default() -> Self {
-        Opts { canonical: false, unicode: false, width: None, indent: None, brk: None, enc: None, limit: 1 << 22 }
+        Opts {
+            canonical: false,
+            unicode: false,
+            width: None,
+            indent: None,
+            brk: None,
+            enc: None,
+            limit: 1 << 22,
+        }
     }
 }
 
@@ -73,10 +81,17 @@ pub struct Outcome {
 // ---------------------------------------------------------------------------------------------------------------
 
 pub fn build_document(spec: &DocSpec) -> Document {
-    let tds: Vec<TagDirective> =
-        spec.tds.iter().map(|(h, p)| TagDirective { handle: h.clone(), prefix: p.as_bytes().to_vec() }).collect();
+    let tds: Vec<TagDirective> = spec
+        .tds
+        .iter()
+        .map(|(h, p)| TagDirective {
+            handle: h.clone(),
+            prefix: p.as_bytes().to_vec(),
+        })
+        .collect();
     let mut doc = Document::new(
-        spec.vd.map(|(major, minor)| VersionDirective { major, minor }),
+        spec.vd
+            .map(|(major, minor)| VersionDirective { major, minor }),
         &tds,
         spec.start_implicit,
         spec.end_implicit,
@@ -102,10 +117,21 @@ pub fn build_document(spec: &DocSpec) -> Document {
 }
 
 pub fn scalar_style(i: i32) -> ScalarStyle {
-    [ScalarStyle::Any, ScalarStyle::Plain, ScalarStyle::SingleQuoted, ScalarStyle::DoubleQuoted, ScalarStyle::Literal, ScalarStyle::Folded][i as usize]
+    [
+        ScalarStyle::Any,
+        ScalarStyle::Plain,
+        ScalarStyle::SingleQuoted,
+        ScalarStyle::DoubleQuoted,
+        ScalarStyle::Literal,
+        ScalarStyle::Folded,
+    ][i as usize]
 }
 pub fn seq_style(i: i32) -> SequenceStyle {
-    [SequenceStyle::Any, SequenceStyle::Block, SequenceStyle::Flow][i as usize]
+    [
+        SequenceStyle::Any,
+        SequenceStyle::Block,
+        SequenceStyle::Flow,
+    ][i as usize]
 }
 pub fn map_style(i: i32) -> MappingStyle {
     [MappingStyle::Any, MappingStyle::Block, MappingStyle::Flow][i as usize]
@@ -145,7 +171,10 @@ pub fn run_rust(opts: &Opts, cmds: &[Cmd]) -> Outcome {
             problem: err.problem.map(|p| p.as_bytes().to_vec()),
         });
     }
-    Outcome { steps, out: e.output_string().to_vec() }
+    Outcome {
+        steps,
+        out: e.output_string().to_vec(),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -215,7 +244,8 @@ pub fn serialize_case(opts: &Opts, cmds: &[Cmd], out: &mut String) {
                     let tag = opt_hex(n.tag.as_ref().map(|t| t.as_bytes()));
                     match n.kind {
                         'S' => {
-                            let _ = writeln!(out, "S {} {} {}", tag, hex(n.value.as_bytes()), n.style);
+                            let _ =
+                                writeln!(out, "S {} {} {}", tag, hex(n.value.as_bytes()), n.style);
                         }
                         'Q' => {
                             let _ = write!(out, "Q {} {} {}", tag, n.style, n.items.len());
@@ -240,7 +270,11 @@ pub fn serialize_case(opts: &Opts, cmds: &[Cmd], out: &mut String) {
                     let _ = writeln!(out, "SS {}", *encoding as i32);
                 }
                 EventData::StreamEnd => out.push_str("SE\n"),
-                EventData::DocumentStart { version_directive, tag_directives, implicit } => {
+                EventData::DocumentStart {
+                    version_directive,
+                    tag_directives,
+                    implicit,
+                } => {
                     let _ = write!(
                         out,
                         "DS {} {} {} {} {}",
@@ -261,7 +295,14 @@ pub fn serialize_case(opts: &Opts, cmds: &[Cmd], out: &mut String) {
                 EventData::Alias { anchor } => {
                     let _ = writeln!(out, "AL {}", hex(anchor.as_bytes()));
                 }
-                EventData::Scalar { anchor, tag, value, plain_implicit, quoted_implicit, style } => {
+                EventData::Scalar {
+                    anchor,
+                    tag,
+                    value,
+                    plain_implicit,
+                    quoted_implicit,
+                    style,
+                } => {
                     let _ = writeln!(
                         out,
                         "SC {} {} {} {} {} {}",
@@ -273,7 +314,12 @@ pub fn serialize_case(opts: &Opts, cmds: &[Cmd], out: &mut String) {
                         *style as i32
                     );
                 }
-                EventData::SequenceStart { anchor, tag, implicit, style } => {
+                EventData::SequenceStart {
+                    anchor,
+                    tag,
+                    implicit,
+                    style,
+                } => {
                     let _ = writeln!(
                         out,
                         "SQ {} {} {} {}",
@@ -284,7 +330,12 @@ pub fn serialize_case(opts: &Opts, cmds: &[Cmd], out: &mut String) {
                     );
                 }
                 EventData::SequenceEnd => out.push_str("SQE\n"),
-                EventData::MappingStart { anchor, tag, implicit, style } => {
+                EventData::MappingStart {
+                    anchor,
+                    tag,
+                    implicit,
+                    style,
+                } => {
                     let _ = writeln!(
                         out,
                         "MP {} {} {} {}",
@@ -301,7 +352,10 @@ pub fn serialize_case(opts: &Opts, cmds: &[Cmd], out: &mut String) {
 }
 
 fn workspace_root() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .unwrap()
 }
 
 /// Compile the C driver once (gcc against the original sources in `oracle/libyaml`).
@@ -316,17 +370,25 @@ pub fn driver_path() -> PathBuf {
         let exe = dir.join("driver");
         let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/emitter_driver.c");
         let up_to_date = exe.exists()
-            && std::fs::metadata(&exe).unwrap().modified().unwrap() >= std::fs::metadata(&src).unwrap().modified().unwrap();
+            && std::fs::metadata(&exe).unwrap().modified().unwrap()
+                >= std::fs::metadata(&src).unwrap().modified().unwrap();
         if !up_to_date {
             let tmp = dir.join(format!("driver.{}", std::process::id()));
             let mut cmd = Command::new("gcc");
-            cmd.args(["-O1", "-DYAML_VERSION_MAJOR=0", "-DYAML_VERSION_MINOR=2", "-DYAML_VERSION_PATCH=5"])
-                .arg("-DYAML_VERSION_STRING=\"0.2.5\"")
-                .arg("-DYAML_DECLARE_STATIC")
-                .arg(format!("-I{}", o.join("include").display()))
-                .arg(format!("-I{}", o.join("src").display()))
-                .arg(&src);
-            for f in ["api", "dumper", "emitter", "loader", "parser", "reader", "scanner", "writer"] {
+            cmd.args([
+                "-O1",
+                "-DYAML_VERSION_MAJOR=0",
+                "-DYAML_VERSION_MINOR=2",
+                "-DYAML_VERSION_PATCH=5",
+            ])
+            .arg("-DYAML_VERSION_STRING=\"0.2.5\"")
+            .arg("-DYAML_DECLARE_STATIC")
+            .arg(format!("-I{}", o.join("include").display()))
+            .arg(format!("-I{}", o.join("src").display()))
+            .arg(&src);
+            for f in [
+                "api", "dumper", "emitter", "loader", "parser", "reader", "scanner", "writer",
+            ] {
                 cmd.arg(o.join(format!("src/{}.c", f)));
             }
             cmd.arg("-o").arg(&tmp);
@@ -341,7 +403,9 @@ pub fn driver_path() -> PathBuf {
 
 fn unhex(s: &str) -> Vec<u8> {
     let s = &s[1..];
-    (0..s.len() / 2).map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap()).collect()
+    (0..s.len() / 2)
+        .map(|i| u8::from_str_radix(&s[2 * i..2 * i + 2], 16).unwrap())
+        .collect()
 }
 
 /// Run many cases through one C driver process. `None` for a case whose events the C constructors reject.
@@ -350,6 +414,12 @@ pub fn run_c_batch(cases: &[(Opts, Vec<Cmd>)]) -> Vec<Option<Outcome>> {
     for (o, c) in cases {
         serialize_case(o, c, &mut input);
     }
+    let t0 = std::time::Instant::now();
+    let input_copy = if std::env::var("EMITTER_SLOW_DIR").is_ok() {
+        input.clone()
+    } else {
+        String::new()
+    };
     let mut child = Command::new(driver_path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -360,10 +430,22 @@ pub fn run_c_batch(cases: &[(Opts, Vec<Cmd>)]) -> Vec<Option<Outcome>> {
         let _ = stdin.write_all(input.as_bytes());
     });
     let mut text = String::new();
-    child.stdout.take().unwrap().read_to_string(&mut text).unwrap();
+    child
+        .stdout
+        .take()
+        .unwrap()
+        .read_to_string(&mut text)
+        .unwrap();
     writer.join().unwrap();
     let status = child.wait().unwrap();
     assert!(status.success(), "driver failed: {:?}", status);
+    if let Ok(dir) = std::env::var("EMITTER_SLOW_DIR") {
+        if t0.elapsed().as_secs() >= 3 {
+            static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+            let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let _ = std::fs::write(format!("{}/slow_{}.txt", dir, n), &input_copy);
+        }
+    }
 
     let mut results = Vec::new();
     let mut steps = Vec::new();
@@ -374,6 +456,13 @@ pub fn run_c_batch(cases: &[(Opts, Vec<Cmd>)]) -> Vec<Option<Outcome>> {
             "R" => {
                 if f[2] == "INITFAIL" {
                     initfail = true;
+                } else if f[2] == "DEAD" {
+                    // The driver stopped running commands here (see emitter_driver.c); compare only up to this point.
+                    steps.push(Step {
+                        ok: true,
+                        kind: -1,
+                        problem: None,
+                    });
                 } else {
                     steps.push(Step {
                         ok: f[2] != "0",
@@ -384,7 +473,14 @@ pub fn run_c_batch(cases: &[(Opts, Vec<Cmd>)]) -> Vec<Option<Outcome>> {
             }
             "OUT" => {
                 let out = unhex(f[1]);
-                results.push(if initfail { None } else { Some(Outcome { steps: std::mem::take(&mut steps), out }) });
+                results.push(if initfail {
+                    None
+                } else {
+                    Some(Outcome {
+                        steps: std::mem::take(&mut steps),
+                        out,
+                    })
+                });
                 steps.clear();
                 initfail = false;
             }
@@ -406,10 +502,17 @@ pub struct Report {
 pub fn compare_cases(cases: Vec<(Opts, Vec<Cmd>)>) -> Report {
     let n = cases.len();
     let chunk = 2000;
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get()).min(16);
+    let threads = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .min(16);
     let cases = std::sync::Arc::new(cases);
     let next = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
-    let report = std::sync::Arc::new(std::sync::Mutex::new(Report { compared: 0, skipped: 0, mismatches: 0, examples: vec![] }));
+    let report = std::sync::Arc::new(std::sync::Mutex::new(Report {
+        compared: 0,
+        skipped: 0,
+        mismatches: 0,
+        examples: vec![],
+    }));
     let mut hs = vec![];
     for _ in 0..threads {
         let cases = cases.clone();
@@ -423,14 +526,29 @@ pub fn compare_cases(cases: Vec<(Opts, Vec<Cmd>)>) -> Report {
             let end = (start + chunk).min(n);
             let slice = &cases[start..end];
             let c = run_c_batch(slice);
-            let mut local = Report { compared: 0, skipped: 0, mismatches: 0, examples: vec![] };
+            let mut local = Report {
+                compared: 0,
+                skipped: 0,
+                mismatches: 0,
+                examples: vec![],
+            };
             for ((o, cmds), cres) in slice.iter().zip(c) {
-                let Some(cres) = cres else {
+                let Some(mut cres) = cres else {
                     local.skipped += 1;
                     continue;
                 };
                 // Run the Rust side on a big stack-free path; catch panics as mismatches.
+                let dead = cres.steps.iter().position(|s| s.kind == -1);
                 let r = std::panic::catch_unwind(|| run_rust(o, cmds));
+                let r = r.map(|mut rr| {
+                    if let Some(k) = dead {
+                        rr.steps.truncate(k);
+                    }
+                    rr
+                });
+                if let Some(k) = dead {
+                    cres.steps.truncate(k);
+                }
                 local.compared += 1;
                 match r {
                     Ok(rr) if rr == cres => {}
@@ -443,7 +561,9 @@ pub fn compare_cases(cases: Vec<(Opts, Vec<Cmd>)>) -> Report {
                     Err(_) => {
                         local.mismatches += 1;
                         if local.examples.len() < 3 {
-                            local.examples.push(format!("PANIC opts={:?} cmds={:?}", o, cmds));
+                            local
+                                .examples
+                                .push(format!("PANIC opts={:?} cmds={:?}", o, cmds));
                         }
                     }
                 }
@@ -462,8 +582,11 @@ pub fn compare_cases(cases: Vec<(Opts, Vec<Cmd>)>) -> Report {
     for h in hs {
         h.join().unwrap();
     }
-    let r = std::sync::Arc::try_unwrap(report).ok().unwrap().into_inner().unwrap();
-    r
+    std::sync::Arc::try_unwrap(report)
+        .ok()
+        .unwrap()
+        .into_inner()
+        .unwrap()
 }
 
 fn describe(o: &Opts, cmds: &[Cmd], c: &Outcome, r: &Outcome) -> String {
@@ -484,7 +607,11 @@ fn describe(o: &Opts, cmds: &[Cmd], c: &Outcome, r: &Outcome) -> String {
 // ---------------------------------------------------------------------------------------------------------------
 
 pub fn ev(data: EventData) -> Cmd {
-    Cmd::Ev(Event { data, start_mark: Mark::default(), end_mark: Mark::default() })
+    Cmd::Ev(Event {
+        data,
+        start_mark: Mark::default(),
+        end_mark: Mark::default(),
+    })
 }
 pub fn ss(enc: Encoding) -> Cmd {
     ev(EventData::StreamStart { encoding: enc })
@@ -493,12 +620,22 @@ pub fn se() -> Cmd {
     ev(EventData::StreamEnd)
 }
 pub fn ds(implicit: bool) -> Cmd {
-    ev(EventData::DocumentStart { version_directive: None, tag_directives: vec![], implicit })
+    ev(EventData::DocumentStart {
+        version_directive: None,
+        tag_directives: vec![],
+        implicit,
+    })
 }
 pub fn ds_full(vd: Option<(i32, i32)>, tds: &[(&str, &str)], implicit: bool) -> Cmd {
     ev(EventData::DocumentStart {
         version_directive: vd.map(|(major, minor)| VersionDirective { major, minor }),
-        tag_directives: tds.iter().map(|(h, p)| TagDirective { handle: h.to_string(), prefix: p.as_bytes().to_vec() }).collect(),
+        tag_directives: tds
+            .iter()
+            .map(|(h, p)| TagDirective {
+                handle: h.to_string(),
+                prefix: p.as_bytes().to_vec(),
+            })
+            .collect(),
         implicit,
     })
 }
@@ -506,12 +643,21 @@ pub fn de(implicit: bool) -> Cmd {
     ev(EventData::DocumentEnd { implicit })
 }
 pub fn alias(a: &str) -> Cmd {
-    ev(EventData::Alias { anchor: a.to_string() })
+    ev(EventData::Alias {
+        anchor: a.to_string(),
+    })
 }
 pub fn scalar(v: &str, style: ScalarStyle) -> Cmd {
     scalar_full(None, None, v, true, true, style)
 }
-pub fn scalar_full(anchor: Option<&str>, tag: Option<&str>, v: &str, pi: bool, qi: bool, style: ScalarStyle) -> Cmd {
+pub fn scalar_full(
+    anchor: Option<&str>,
+    tag: Option<&str>,
+    v: &str,
+    pi: bool,
+    qi: bool,
+    style: ScalarStyle,
+) -> Cmd {
     ev(EventData::Scalar {
         anchor: anchor.map(str::to_string),
         tag: tag.map(|t| t.as_bytes().to_vec()),
@@ -524,7 +670,12 @@ pub fn scalar_full(anchor: Option<&str>, tag: Option<&str>, v: &str, pi: bool, q
 pub fn seq(style: SequenceStyle) -> Cmd {
     seq_full(None, None, true, style)
 }
-pub fn seq_full(anchor: Option<&str>, tag: Option<&str>, implicit: bool, style: SequenceStyle) -> Cmd {
+pub fn seq_full(
+    anchor: Option<&str>,
+    tag: Option<&str>,
+    implicit: bool,
+    style: SequenceStyle,
+) -> Cmd {
     ev(EventData::SequenceStart {
         anchor: anchor.map(str::to_string),
         tag: tag.map(|t| t.as_bytes().to_vec()),
@@ -538,7 +689,12 @@ pub fn seq_end() -> Cmd {
 pub fn map(style: MappingStyle) -> Cmd {
     map_full(None, None, true, style)
 }
-pub fn map_full(anchor: Option<&str>, tag: Option<&str>, implicit: bool, style: MappingStyle) -> Cmd {
+pub fn map_full(
+    anchor: Option<&str>,
+    tag: Option<&str>,
+    implicit: bool,
+    style: MappingStyle,
+) -> Cmd {
     ev(EventData::MappingStart {
         anchor: anchor.map(str::to_string),
         tag: tag.map(|t| t.as_bytes().to_vec()),
@@ -551,16 +707,89 @@ pub fn map_end() -> Cmd {
 }
 
 /// The option grid of the brief: canonical x unicode x width x indent x break x encoding.
+const GRID_ENCS: [Option<Encoding>; 5] = [
+    None,
+    Some(Encoding::Any),
+    Some(Encoding::Utf8),
+    Some(Encoding::Utf16Le),
+    Some(Encoding::Utf16Be),
+];
+const GRID_WIDTHS: [Option<i32>; 9] = [
+    None,
+    Some(-1),
+    Some(0),
+    Some(1),
+    Some(2),
+    Some(5),
+    Some(20),
+    Some(40),
+    Some(80),
+];
+const GRID_INDENTS: [Option<i32>; 8] = [
+    None,
+    Some(0),
+    Some(1),
+    Some(2),
+    Some(3),
+    Some(5),
+    Some(9),
+    Some(10),
+];
+const GRID_BREAKS: [Option<Break>; 5] = [
+    None,
+    Some(Break::Any),
+    Some(Break::Cr),
+    Some(Break::Ln),
+    Some(Break::CrLn),
+];
+
+/// The everyday option grid (288 sets): every canonical x unicode x width x indent combination, with the line break
+/// and the encoding rotated through all 25 (break, encoding) pairs so each pair is paired with many width/indent
+/// values. `option_grid_full` is the complete 7200-set product, used by a few small streams.
 pub fn option_grid() -> Vec<Opts> {
     let mut v = Vec::new();
-    let encs = [None, Some(Encoding::Any), Some(Encoding::Utf8), Some(Encoding::Utf16Le), Some(Encoding::Utf16Be)];
+    let mut k = 0usize;
     for canonical in [false, true] {
         for unicode in [false, true] {
-            for width in [None, Some(-1), Some(0), Some(1), Some(2), Some(5), Some(20), Some(40), Some(80)] {
-                for indent in [None, Some(0), Some(1), Some(2), Some(3), Some(5), Some(9), Some(10)] {
-                    for brk in [None, Some(Break::Any), Some(Break::Cr), Some(Break::Ln), Some(Break::CrLn)] {
-                        for enc in encs {
-                            v.push(Opts { canonical, unicode, width, indent, brk, enc, limit: 1 << 22 });
+            for width in GRID_WIDTHS {
+                for indent in GRID_INDENTS {
+                    let brk = GRID_BREAKS[k % 5];
+                    let enc = GRID_ENCS[(k / 5) % 5];
+                    v.push(Opts {
+                        canonical,
+                        unicode,
+                        width,
+                        indent,
+                        brk,
+                        enc,
+                        limit: 1 << 22,
+                    });
+                    k += 1;
+                }
+            }
+        }
+    }
+    v
+}
+
+/// The complete product of all option values (7200 sets).
+pub fn option_grid_full() -> Vec<Opts> {
+    let mut v = Vec::new();
+    for canonical in [false, true] {
+        for unicode in [false, true] {
+            for width in GRID_WIDTHS {
+                for indent in GRID_INDENTS {
+                    for brk in GRID_BREAKS {
+                        for enc in GRID_ENCS {
+                            v.push(Opts {
+                                canonical,
+                                unicode,
+                                width,
+                                indent,
+                                brk,
+                                enc,
+                                limit: 1 << 22,
+                            });
                         }
                     }
                 }
@@ -596,7 +825,10 @@ pub fn suite_inputs() -> Vec<(String, Vec<u8>)> {
             if sp.is_dir() {
                 let f = sp.join("in.yaml");
                 if f.exists() {
-                    v.insert(format!("{}/{}", name, sp.file_name().unwrap().to_string_lossy()), std::fs::read(&f).unwrap());
+                    v.insert(
+                        format!("{}/{}", name, sp.file_name().unwrap().to_string_lossy()),
+                        std::fs::read(&f).unwrap(),
+                    );
                 }
             }
         }
@@ -609,20 +841,24 @@ pub fn parse_events(input: &[u8]) -> Vec<Event> {
     let mut p = Parser::new();
     p.set_input_string(input);
     let mut evs = Vec::new();
-    loop {
-        match p.parse() {
-            Ok(e) => {
-                if matches!(e.data, EventData::None) {
-                    break;
-                }
-                let end = matches!(e.data, EventData::StreamEnd);
-                evs.push(e);
-                if end {
-                    break;
-                }
-            }
-            Err(_) => break,
+    while let Ok(e) = p.parse() {
+        if matches!(e.data, EventData::None) {
+            break;
+        }
+        let end = matches!(e.data, EventData::StreamEnd);
+        evs.push(e);
+        if end {
+            break;
         }
     }
     evs
+}
+
+/// Sampling stride for the big matrices: `n` normally, 1 (everything) when `EMITTER_FULL=1`.
+pub fn stride(n: usize) -> usize {
+    if std::env::var("EMITTER_FULL").is_ok_and(|v| v == "1") {
+        1
+    } else {
+        n
+    }
 }

@@ -29,7 +29,14 @@ fn string_limits() {
         big_stream(Encoding::Any, 3000),
         big_stream(Encoding::Utf16Le, 3000),
         big_stream(Encoding::Utf16Be, 40),
-        vec![ss(Encoding::Any), ds(true), scalar("a", ScalarStyle::Plain), de(true), se(), ss(Encoding::Any)],
+        vec![
+            ss(Encoding::Any),
+            ds(true),
+            scalar("a", ScalarStyle::Plain),
+            de(true),
+            se(),
+            ss(Encoding::Any),
+        ],
     ];
     for s in &streams {
         for &l in &limits {
@@ -39,7 +46,15 @@ fn string_limits() {
                     let mut cmds = s.clone();
                     cmds.push(Cmd::Flush);
                     cmds.push(Cmd::Flush);
-                    cases.push((Opts { limit: l, enc, canonical, ..Default::default() }, cmds));
+                    cases.push((
+                        Opts {
+                            limit: l,
+                            enc,
+                            canonical,
+                            ..Default::default()
+                        },
+                        cmds,
+                    ));
                 }
             }
         }
@@ -48,12 +63,27 @@ fn string_limits() {
     for &l in &limits {
         let mut cmds = big_stream(Encoding::Any, 2500);
         cmds.pop();
-        cmds.extend([ds(true), scalar("again", ScalarStyle::Plain), de(true), se(), Cmd::Flush]);
-        cases.push((Opts { limit: l, ..Default::default() }, cmds));
+        cmds.extend([
+            ds(true),
+            scalar("again", ScalarStyle::Plain),
+            de(true),
+            se(),
+            Cmd::Flush,
+        ]);
+        cases.push((
+            Opts {
+                limit: l,
+                ..Default::default()
+            },
+            cmds,
+        ));
     }
     let n = cases.len();
     let rep = compare_cases(cases);
-    println!("limits: {} cases, compared {}, skipped {}, mismatches {}", n, rep.compared, rep.skipped, rep.mismatches);
+    println!(
+        "limits: {} cases, compared {}, skipped {}, mismatches {}",
+        n, rep.compared, rep.skipped, rep.mismatches
+    );
     for e in &rep.examples {
         println!("{}", e);
     }
