@@ -1,4 +1,4 @@
-//! `yaml-fuzz parser|emitter|all [--iterations N] [--seed S] [--max-len BYTES] [--findings DIR]`
+//! `yaml-fuzz parser|emitter|roundtrip|all [--iterations N] [--seed S] [--max-len BYTES] [--findings DIR]`
 
 use std::process::ExitCode;
 use yaml_fuzz::run::{run, Config, Target};
@@ -9,9 +9,10 @@ fn main() -> ExitCode {
     let targets: Vec<Target> = match which.as_str() {
         "parser" => vec![Target::Parser],
         "emitter" => vec![Target::Emitter],
-        "all" => vec![Target::Parser, Target::Emitter],
+        "roundtrip" => vec![Target::Roundtrip],
+        "all" => vec![Target::Parser, Target::Emitter, Target::Roundtrip],
         other => {
-            eprintln!("usage: yaml-fuzz parser|emitter|all [--iterations N] [--seed S] [--max-len N] [--findings DIR] (got {other})");
+            eprintln!("usage: yaml-fuzz parser|emitter|roundtrip|all [--iterations N] [--seed S] [--max-len N] [--findings DIR] (got {other})");
             return ExitCode::from(2);
         }
     };
@@ -45,15 +46,18 @@ fn main() -> ExitCode {
         let started = std::time::Instant::now();
         let s = run(&cfg);
         println!(
-            "{}: {} iterations (seed {}), {} panics, {} MiB of input, {:.1}s",
+            "{}: {} iterations (seed {}), {} panics, {} round trips compared, {} mismatches, {} more identical to the C library, {} MiB of input, {:.1}s",
             t.name(),
             s.iterations,
             seed,
             s.panics,
+            s.checked,
+            s.mismatches,
+            s.explained_by_c,
             s.bytes >> 20,
             started.elapsed().as_secs_f64()
         );
-        bad |= s.panics > 0;
+        bad |= s.panics > 0 || s.mismatches > 0;
     }
     if bad {
         ExitCode::from(1)

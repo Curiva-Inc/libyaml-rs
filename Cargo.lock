@@ -59,6 +59,7 @@ name = "yaml-fuzz"
 version = "0.1.0"
 dependencies = [
  "yaml",
+ "yaml-oracle",
 ]
 
 [[package]]

@@ -3,6 +3,7 @@
 mod cbuild;
 mod corpus;
 mod fetch;
+mod fuzz;
 mod proc;
 mod upstream;
 mod util;
@@ -32,6 +33,11 @@ const COMMANDS: &[(&str, Cmd, &str)] = &[
         "build-capi-tests",
         cbuild::build_capi_tests,
         "tests/*.c compiled unchanged against yaml-capi -> target/c-rs",
+    ),
+    (
+        "fuzz",
+        fuzz::fuzz,
+        "std-loop fuzzing of parser, emitter and round trips [iterations per target]",
     ),
     (
         "upstream-tests",

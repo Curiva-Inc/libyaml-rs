@@ -453,7 +453,7 @@ fn emit_all(e: &mut Emitter, events: Vec<Event>, rng: &mut Rng) {
     }
 }
 
-fn gen_document(rng: &mut Rng) -> Document {
+pub fn gen_document(rng: &mut Rng) -> Document {
     let tds = if rng.chance(4) {
         vec![TagDirective {
             handle: "!e!".into(),
