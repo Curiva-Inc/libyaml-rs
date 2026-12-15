@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/yaml", "crates/xtask"]
+members = ["crates/yaml", "crates/xtask", "crates/yaml-oracle", "crates/yaml-difftest"]
 
 [workspace.package]
 version = "0.1.0"

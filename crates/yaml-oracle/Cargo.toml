@@ -1,0 +1,15 @@
+[package]
+name = "yaml-oracle"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "The original libyaml 0.2.5 C library compiled with every yaml_* symbol renamed to c_yaml_*, with safe wrappers shaped like the Rust port's API. Test oracle only."
+publish = false
+build = "build.rs"
+
+[dependencies]
+yaml = { path = "../yaml" }
+
+[build-dependencies]
+cc = "1"
