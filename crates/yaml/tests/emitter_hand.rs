@@ -103,7 +103,7 @@ fn scalar_matrix() {
                         // option sets per stream chosen by a deterministic pseudo-random walk over the grid; unless
                         // EMITTER_FULL=1 only every third (scalar, style, flags, tag, template) combination is used
                         tmpl += 1;
-                        if tmpl % stride(3) != 0 {
+                        if !tmpl.is_multiple_of(stride(3)) {
                             continue;
                         }
                         for _ in 0..3 {
