@@ -18,10 +18,15 @@ pub fn repo_root() -> PathBuf {
 
 /// Compile the original C scanner dumper (once per test process; cached in `target/scanner-ref`).
 pub fn reference_binary() -> PathBuf {
+    static BIN: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
+    BIN.get_or_init(build_reference_binary).clone()
+}
+
+fn build_reference_binary() -> PathBuf {
     let root = repo_root();
     let dir = root.join("target/scanner-ref");
     std::fs::create_dir_all(&dir).unwrap();
-    let bin = dir.join(format!("dump-{}", std::process::id() % 1)); // one stable name
+    let bin = dir.join("dump");
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/scanner_dump.c");
     let up_to_date = match (std::fs::metadata(&bin), std::fs::metadata(&src)) {
         (Ok(b), Ok(s)) => b.modified().unwrap() >= s.modified().unwrap(),
@@ -42,12 +47,20 @@ pub fn reference_binary() -> PathBuf {
         .arg("-DYAML_DECLARE_STATIC")
         .arg(format!("-I{}", oracle.join("include").display()))
         .arg(format!("-I{}", oracle.join("src").display()));
-    for name in ["api", "dumper", "emitter", "loader", "parser", "reader", "scanner", "writer"] {
+    for name in [
+        "api", "dumper", "emitter", "loader", "parser", "reader", "scanner", "writer",
+    ] {
         cmd.arg(oracle.join("src").join(format!("{name}.c")));
     }
     cmd.arg(&src).arg("-o").arg(&tmp);
-    let out = cmd.output().expect("gcc is required for the scanner differential tests");
-    assert!(out.status.success(), "gcc failed: {}", String::from_utf8_lossy(&out.stderr));
+    let out = cmd
+        .output()
+        .expect("gcc is required for the scanner differential tests");
+    assert!(
+        out.status.success(),
+        "gcc failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     std::fs::rename(&tmp, &bin).unwrap();
     bin
 }
@@ -55,7 +68,12 @@ pub fn reference_binary() -> PathBuf {
 /// Run the C dumper over `inputs`; returns one text block per input.
 pub fn c_dump_all(inputs: &[Vec<u8>]) -> Vec<String> {
     let bin = reference_binary();
-    let pack = repo_root().join(format!("target/scanner-ref/pack-{}.bin", std::process::id()));
+    static COUNTER: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let pack = repo_root().join(format!(
+        "target/scanner-ref/pack-{}-{}.bin",
+        std::process::id(),
+        COUNTER.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
     let mut data = Vec::new();
     for input in inputs {
         data.extend_from_slice(&(input.len() as u32).to_le_bytes());
@@ -168,7 +186,11 @@ fn error_line(out: &mut String, e: &Error) {
         }
         None => out.push_str("null"),
     }
-    let _ = write!(out, " offset={} value={} pmark=", e.problem_offset, e.problem_value);
+    let _ = write!(
+        out,
+        " offset={} value={} pmark=",
+        e.problem_offset, e.problem_value
+    );
     mark(out, e.problem_mark);
     out.push_str(" context=");
     match e.context {
@@ -237,7 +259,13 @@ pub fn compare(inputs: &[Vec<u8>]) -> (usize, usize, Vec<String>) {
             if got != want[i] {
                 mismatches += 1;
                 if reports.len() < 5 {
-                    let shown: String = input.iter().take(200).map(|&b| b as char).collect::<String>().escape_debug().to_string();
+                    let shown: String = input
+                        .iter()
+                        .take(200)
+                        .map(|&b| b as char)
+                        .collect::<String>()
+                        .escape_debug()
+                        .to_string();
                     reports.push(format!(
                         "input #{index} ({} bytes): {shown}\n--- C ---\n{}\n--- Rust ---\n{}",
                         input.len(),
@@ -270,7 +298,9 @@ pub fn suite_inputs() -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
     let mut stack = vec![root];
     while let Some(dir) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         let mut entries: Vec<_> = rd.flatten().collect();
         entries.sort_by_key(|e| e.file_name());
         for e in entries {
@@ -312,11 +342,68 @@ impl Rng {
 
 /// Byte snippets worth inserting: structure characters, tabs, NULs, CR, BOMs, line separators, escapes.
 const SNIPPETS: &[&[u8]] = &[
-    b"\t", b"\0", b"\r", b"\n", b"\r\n", b"\xEF\xBB\xBF", b" ", b"  ", b":", b": ", b"-", b"- ", b"?", b"? ", b"#", b"!",
-    b"!!", b"!e!", b"!<", b">", b"&a ", b"*a", b"|", b">", b"|-", b">+", b"|2", b"\"", b"'", b"%", b"%YAML 1.1\n",
-    b"%TAG ! tag:x,2000:\n", b"%TAG !e! %00\n", b"\\", b"\\x41", b"\\u00e9", b"\\U0001F600", b"\\ud800", b"\\N", b"\\\n",
-    b"[", b"]", b"{", b"}", b",", b"---", b"--- ", b"...", b"... ", b"\xC2\x85", b"\xE2\x80\xA8", b"\xE2\x80\xA9",
-    b"\xC3\xA9", b"\xF0\x9F\x98\x80", b"%00", b"%C3%A9", b"%FF", b"%", b"@", b"`", b"\x07", b"\x7f",
+    b"\t",
+    b"\0",
+    b"\r",
+    b"\n",
+    b"\r\n",
+    b"\xEF\xBB\xBF",
+    b" ",
+    b"  ",
+    b":",
+    b": ",
+    b"-",
+    b"- ",
+    b"?",
+    b"? ",
+    b"#",
+    b"!",
+    b"!!",
+    b"!e!",
+    b"!<",
+    b">",
+    b"&a ",
+    b"*a",
+    b"|",
+    b">",
+    b"|-",
+    b">+",
+    b"|2",
+    b"\"",
+    b"'",
+    b"%",
+    b"%YAML 1.1\n",
+    b"%TAG ! tag:x,2000:\n",
+    b"%TAG !e! %00\n",
+    b"\\",
+    b"\\x41",
+    b"\\u00e9",
+    b"\\U0001F600",
+    b"\\ud800",
+    b"\\N",
+    b"\\\n",
+    b"[",
+    b"]",
+    b"{",
+    b"}",
+    b",",
+    b"---",
+    b"--- ",
+    b"...",
+    b"... ",
+    b"\xC2\x85",
+    b"\xE2\x80\xA8",
+    b"\xE2\x80\xA9",
+    b"\xC3\xA9",
+    b"\xF0\x9F\x98\x80",
+    b"%00",
+    b"%C3%A9",
+    b"%FF",
+    b"%",
+    b"@",
+    b"`",
+    b"\x07",
+    b"\x7f",
 ];
 
 pub fn mutate(rng: &mut Rng, base: &[u8]) -> Vec<u8> {
@@ -362,8 +449,14 @@ pub fn mutate(rng: &mut Rng, base: &[u8]) -> Vec<u8> {
             }
             _ => {
                 // Indent a random line by 1..4 spaces or a tab.
-                let starts: Vec<usize> =
-                    std::iter::once(0).chain(v.iter().enumerate().filter(|(_, &b)| b == b'\n').map(|(i, _)| i + 1)).collect();
+                let starts: Vec<usize> = std::iter::once(0)
+                    .chain(
+                        v.iter()
+                            .enumerate()
+                            .filter(|(_, &b)| b == b'\n')
+                            .map(|(i, _)| i + 1),
+                    )
+                    .collect();
                 let at = starts[rng.below(starts.len())].min(v.len());
                 let pad: &[u8] = [&b" "[..], b"  ", b"   ", b"\t", b"    "][rng.below(5)];
                 v.splice(at..at, pad.iter().copied());
@@ -376,7 +469,9 @@ pub fn mutate(rng: &mut Rng, base: &[u8]) -> Vec<u8> {
 /// Hand-written stress inputs: long keys around the 1024 limit, deep nesting, many documents, odd encodings.
 pub fn stress_inputs() -> Vec<Vec<u8>> {
     let mut out: Vec<Vec<u8>> = Vec::new();
-    for n in [1000usize, 1020, 1022, 1023, 1024, 1025, 1026, 1030, 1100, 3000, 20000] {
+    for n in [
+        1000usize, 1020, 1022, 1023, 1024, 1025, 1026, 1030, 1100, 3000, 20000,
+    ] {
         let key = "k".repeat(n);
         out.push(format!("{key}: v\n").into_bytes());
         out.push(format!("{key}\n").into_bytes());
@@ -428,7 +523,11 @@ pub fn stress_inputs() -> Vec<Vec<u8>> {
         out.push(format!("'{}'", "y\n".repeat(n / 2)).into_bytes());
     }
     // UTF-16 encodings with and without BOM.
-    for text in ["a: b\n- [c, d]\n", "---\n\"\\u00e9 é\"\n...\n", "%TAG !e! tag:é,2000:\n--- !e!x é\n"] {
+    for text in [
+        "a: b\n- [c, d]\n",
+        "---\n\"\\u00e9 é\"\n...\n",
+        "%TAG !e! tag:é,2000:\n--- !e!x é\n",
+    ] {
         let units: Vec<u16> = text.encode_utf16().collect();
         let mut le = vec![0xFF, 0xFE];
         let mut be = vec![0xFE, 0xFF];
