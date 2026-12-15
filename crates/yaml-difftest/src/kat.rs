@@ -13,7 +13,13 @@ fn find_lib() -> PathBuf {
     std::fs::read_dir(&out)
         .unwrap()
         .map(|e| e.unwrap().path())
-        .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("libyaml_c_oracle") && p.extension().is_some_and(|e| e == "a"))
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("libyaml_c_oracle")
+                && p.extension().is_some_and(|e| e == "a")
+        })
         .expect("oracle static library not found")
 }
 
@@ -46,13 +52,21 @@ pub fn c_tools() -> &'static (PathBuf, PathBuf) {
             assert!(status.success(), "building {src} failed");
             exe
         };
-        (build("run-parser-test-suite.c", "run-parser-test-suite"), build("run-emitter-test-suite.c", "run-emitter-test-suite"))
+        (
+            build("run-parser-test-suite.c", "run-parser-test-suite"),
+            build("run-emitter-test-suite.c", "run-emitter-test-suite"),
+        )
     })
 }
 
 /// Runs a tool with `input` on stdin: (stdout, success).
 pub fn run_tool(tool: &Path, input: &[u8]) -> (Vec<u8>, bool) {
-    let mut child = Command::new(tool).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+    let mut child = Command::new(tool)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
     let mut stdin = child.stdin.take().unwrap();
     let data = input.to_vec();
     let writer = std::thread::spawn(move || {
@@ -101,8 +115,13 @@ pub fn format_event(ev: &Event, out: &mut Vec<u8>) {
             }
             out.push(b'\n');
         }
-        EventData::MappingStart { anchor, tag, .. } | EventData::SequenceStart { anchor, tag, .. } => {
-            out.extend(if matches!(ev.data, EventData::MappingStart { .. }) { &b"+MAP"[..] } else { &b"+SEQ"[..] });
+        EventData::MappingStart { anchor, tag, .. }
+        | EventData::SequenceStart { anchor, tag, .. } => {
+            out.extend(if matches!(ev.data, EventData::MappingStart { .. }) {
+                &b"+MAP"[..]
+            } else {
+                &b"+SEQ"[..]
+            });
             if let Some(a) = anchor {
                 out.extend(format!(" &{a}").bytes());
             }
@@ -115,7 +134,13 @@ pub fn format_event(ev: &Event, out: &mut Vec<u8>) {
         }
         EventData::MappingEnd => out.extend(b"-MAP\n"),
         EventData::SequenceEnd => out.extend(b"-SEQ\n"),
-        EventData::Scalar { anchor, tag, value, style, .. } => {
+        EventData::Scalar {
+            anchor,
+            tag,
+            value,
+            style,
+            ..
+        } => {
             out.extend(b"=VAL");
             if let Some(a) = anchor {
                 out.extend(format!(" &{a}").bytes());
@@ -185,19 +210,37 @@ pub fn events_from_text(text: &[u8]) -> Option<Vec<Event>> {
             Some(s.as_bytes()[a + 1..b].to_vec())
         };
         let data = if s.starts_with("+STR") {
-            EventData::StreamStart { encoding: Encoding::Utf8 }
+            EventData::StreamStart {
+                encoding: Encoding::Utf8,
+            }
         } else if s.starts_with("-STR") {
             EventData::StreamEnd
-        } else if s.starts_with("+DOC") {
-            EventData::DocumentStart { version_directive: None, tag_directives: Vec::new(), implicit: !s[4..].starts_with(" ---") }
-        } else if s.starts_with("-DOC") {
-            EventData::DocumentEnd { implicit: !s[4..].starts_with(" ...") }
+        } else if let Some(rest) = s.strip_prefix("+DOC") {
+            EventData::DocumentStart {
+                version_directive: None,
+                tag_directives: Vec::new(),
+                implicit: !rest.starts_with(" ---"),
+            }
+        } else if let Some(rest) = s.strip_prefix("-DOC") {
+            EventData::DocumentEnd {
+                implicit: !rest.starts_with(" ..."),
+            }
         } else if s.starts_with("+MAP") {
-            EventData::MappingStart { anchor: get_anchor('&'), tag: get_tag(), implicit: false, style: MappingStyle::Block }
+            EventData::MappingStart {
+                anchor: get_anchor('&'),
+                tag: get_tag(),
+                implicit: false,
+                style: MappingStyle::Block,
+            }
         } else if s.starts_with("-MAP") {
             EventData::MappingEnd
         } else if s.starts_with("+SEQ") {
-            EventData::SequenceStart { anchor: get_anchor('&'), tag: get_tag(), implicit: false, style: SequenceStyle::Block }
+            EventData::SequenceStart {
+                anchor: get_anchor('&'),
+                tag: get_tag(),
+                implicit: false,
+                style: SequenceStyle::Block,
+            }
         } else if s.starts_with("-SEQ") {
             EventData::SequenceEnd
         } else if s.starts_with("=VAL") {
@@ -247,13 +290,26 @@ pub fn events_from_text(text: &[u8]) -> Option<Vec<Event>> {
             let implicit = tag.is_none();
             // The anchor is searched in the whole line: only the part before the style marker may hold one.
             let anchor = get_anchor('&');
-            EventData::Scalar { anchor, tag, value, plain_implicit: implicit, quoted_implicit: implicit, style }
+            EventData::Scalar {
+                anchor,
+                tag,
+                value,
+                plain_implicit: implicit,
+                quoted_implicit: implicit,
+                style,
+            }
         } else if s.starts_with("=ALI") {
-            EventData::Alias { anchor: get_anchor('*')? }
+            EventData::Alias {
+                anchor: get_anchor('*')?,
+            }
         } else {
             return None;
         };
-        events.push(Event { data, start_mark: Mark::default(), end_mark: Mark::default() });
+        events.push(Event {
+            data,
+            start_mark: Mark::default(),
+            end_mark: Mark::default(),
+        });
     }
     Some(events)
 }
