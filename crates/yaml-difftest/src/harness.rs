@@ -16,7 +16,10 @@ pub fn install_quiet_panic_hook() {
     static ONCE: Once = Once::new();
     ONCE.call_once(|| {
         std::panic::set_hook(Box::new(|info| {
-            let loc = info.location().map(|l| format!("{}:{}", l.file(), l.line())).unwrap_or_default();
+            let loc = info
+                .location()
+                .map(|l| format!("{}:{}", l.file(), l.line()))
+                .unwrap_or_default();
             let msg = if let Some(s) = info.payload().downcast_ref::<&str>() {
                 s.to_string()
             } else if let Some(s) = info.payload().downcast_ref::<String>() {
@@ -32,7 +35,8 @@ pub fn install_quiet_panic_hook() {
 /// Runs `f`; a panic becomes `Err("PANIC: ...")`. A panic in the port is always a failure.
 pub fn guard<T>(f: impl FnOnce() -> T) -> Result<T, String> {
     install_quiet_panic_hook();
-    catch_unwind(AssertUnwindSafe(f)).map_err(|_| format!("PANIC: {}", LAST_PANIC.with(|p| p.borrow().clone())))
+    catch_unwind(AssertUnwindSafe(f))
+        .map_err(|_| format!("PANIC: {}", LAST_PANIC.with(|p| p.borrow().clone())))
 }
 
 /// `{:?}` shortened to `max` characters.
@@ -113,7 +117,10 @@ impl Stage {
                 self.compared.fetch_add(1, Ordering::Relaxed);
                 let n = self.mismatches.fetch_add(1, Ordering::Relaxed);
                 if n < MAX_MISMATCHES {
-                    self.failures.lock().unwrap().push(format!("[{case}] {msg}"));
+                    self.failures
+                        .lock()
+                        .unwrap()
+                        .push(format!("[{case}] {msg}"));
                 }
                 if n + 1 >= MAX_MISMATCHES {
                     self.stop.store(true, Ordering::Relaxed);
@@ -127,10 +134,21 @@ impl Stage {
     }
 
     /// Runs `f` over all items on all cores (big stacks: the port and the C recurse on deep documents).
-    pub fn run_all<T: Sync>(&self, items: &[T], name: impl Fn(&T) -> String + Sync, f: impl Fn(&T) -> Result<Outcome, String> + Sync) {
+    pub fn run_all<T: Sync>(
+        &self,
+        items: &[T],
+        name: impl Fn(&T) -> String + Sync,
+        f: impl Fn(&T) -> Result<Outcome, String> + Sync,
+    ) {
         let next = AtomicUsize::new(0);
         let trace = env_flag("YAML_DIFFTEST_TRACE");
-        let threads = env_usize("YAML_DIFFTEST_THREADS", std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(20));
+        let threads = env_usize(
+            "YAML_DIFFTEST_THREADS",
+            std::thread::available_parallelism()
+                .map(|n| n.get())
+                .unwrap_or(4)
+                .min(20),
+        );
         std::thread::scope(|s| {
             for _ in 0..threads {
                 std::thread::Builder::new()
@@ -151,7 +169,12 @@ impl Stage {
                         }
                         let took = started.elapsed();
                         if took.as_secs() >= 3 {
-                            println!("  slow case ({:.1}s) in stage {}: {}", took.as_secs_f64(), self.name, name(item));
+                            println!(
+                                "  slow case ({:.1}s) in stage {}: {}",
+                                took.as_secs_f64(),
+                                self.name,
+                                name(item)
+                            );
                         }
                         self.record(&name(item), r);
                     })
@@ -165,25 +188,51 @@ impl Stage {
         let compared = self.compared.load(Ordering::Relaxed);
         let mism = self.mismatches.load(Ordering::Relaxed);
         let skipped = self.skipped.load(Ordering::Relaxed);
-        let stopped = if self.stopped() { " (stopped early)" } else { "" };
-        let skip = if skipped > 0 { format!(", {skipped} not comparable") } else { String::new() };
-        println!("stage {}: {} cases compared, {} mismatches{}{}", self.name, compared, mism, skip, stopped);
+        let stopped = if self.stopped() {
+            " (stopped early)"
+        } else {
+            ""
+        };
+        let skip = if skipped > 0 {
+            format!(", {skipped} not comparable")
+        } else {
+            String::new()
+        };
+        println!(
+            "stage {}: {} cases compared, {} mismatches{}{}",
+            self.name, compared, mism, skip, stopped
+        );
         let failures = self.failures.into_inner().unwrap();
-        assert!(skipped == 0, "stage {}: {} cases were not comparable (a skipped case counts as a failure)", self.name, skipped);
+        assert!(
+            skipped == 0,
+            "stage {}: {} cases were not comparable (a skipped case counts as a failure)",
+            self.name,
+            skipped
+        );
         if mism > 0 {
             for f in failures.iter().take(10) {
                 println!("  MISMATCH {f}");
             }
-            panic!("stage {}: {} mismatches (first: {})", self.name, mism, failures.first().cloned().unwrap_or_default());
+            panic!(
+                "stage {}: {} mismatches (first: {})",
+                self.name,
+                mism,
+                failures.first().cloned().unwrap_or_default()
+            );
         }
     }
 }
 
 /// An env-var number with a default.
 pub fn env_usize(name: &str, default: usize) -> usize {
-    std::env::var(name).ok().and_then(|v| v.parse().ok()).unwrap_or(default)
+    std::env::var(name)
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(default)
 }
 
 pub fn env_flag(name: &str) -> bool {
-    std::env::var(name).map(|v| !v.is_empty() && v != "0").unwrap_or(false)
+    std::env::var(name)
+        .map(|v| !v.is_empty() && v != "0")
+        .unwrap_or(false)
 }

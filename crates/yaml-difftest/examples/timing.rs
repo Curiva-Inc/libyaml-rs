@@ -26,7 +26,13 @@ fn main() {
             }
         }
         let tp = t.elapsed();
-        eprintln!("{:>8.3}s oracle {:>8.3}s port  {} ({} bytes)", to.as_secs_f64(), tp.as_secs_f64(), i.name, i.data.len());
+        eprintln!(
+            "{:>8.3}s oracle {:>8.3}s port  {} ({} bytes)",
+            to.as_secs_f64(),
+            tp.as_secs_f64(),
+            i.name,
+            i.data.len()
+        );
         rows.push((to + tp, i.name.clone()));
     }
 }

@@ -52,7 +52,11 @@ fn bases() -> Bases {
             documents.push((i.name.clone(), d));
         }
     }
-    println!("emit bases: {} event streams, {} document sets", events.len(), documents.len());
+    println!(
+        "emit bases: {} event streams, {} document sets",
+        events.len(),
+        documents.len()
+    );
     Bases { events, documents }
 }
 
@@ -68,13 +72,25 @@ fn emit_events_of_valid_inputs() {
     for (name, ev) in &b.events {
         let size = events_size(ev);
         items.push((name, ev, default_opts()));
-        items.push((name, ev, EmitOptions { canonical: true, unicode: true, ..default_opts() }));
+        items.push((
+            name,
+            ev,
+            EmitOptions {
+                canonical: true,
+                unicode: true,
+                ..default_opts()
+            },
+        ));
         for _ in 0..3 {
             items.push((name, ev, c_safe_options(sample_options(&mut rng), size)));
         }
     }
     let stage = Stage::new("emit/valid-events");
-    stage.run_all(&items, |(n, _, o)| format!("{n} {o:?}"), |(_, ev, o)| compare_emit(ev, o));
+    stage.run_all(
+        &items,
+        |(n, _, o)| format!("{n} {o:?}"),
+        |(_, ev, o)| compare_emit(ev, o),
+    );
     stage.finish();
 }
 
@@ -98,7 +114,11 @@ fn emit_mutated_events() {
         })
         .collect();
     let stage = Stage::new("emit/mutated-events");
-    stage.run_all(&cases, |(n, _, o)| format!("{n} {o:?}"), |(_, ev, o)| compare_emit(ev, o));
+    stage.run_all(
+        &cases,
+        |(n, _, o)| format!("{n} {o:?}"),
+        |(_, ev, o)| compare_emit(ev, o),
+    );
     stage.finish();
 }
 
@@ -111,14 +131,27 @@ fn dump_documents_of_valid_inputs() {
         let size = documents_size(d);
         items.push((name, d, default_opts(), false));
         items.push((name, d, default_opts(), true));
-        items.push((name, d, EmitOptions { canonical: true, unicode: true, ..default_opts() }, false));
+        items.push((
+            name,
+            d,
+            EmitOptions {
+                canonical: true,
+                unicode: true,
+                ..default_opts()
+            },
+            false,
+        ));
         for _ in 0..3 {
             let opts = c_safe_options(sample_options(&mut rng), size);
             items.push((name, d, opts, rng.chance(2)));
         }
     }
     let stage = Stage::new("dump/valid-documents");
-    stage.run_all(&items, |(n, _, o, x)| format!("{n} {o:?} open={x}"), |(_, d, o, x)| compare_dump(d, o, *x));
+    stage.run_all(
+        &items,
+        |(n, _, o, x)| format!("{n} {o:?} open={x}"),
+        |(_, d, o, x)| compare_dump(d, o, *x),
+    );
     stage.finish();
 }
 
@@ -142,7 +175,11 @@ fn dump_mutated_documents() {
         })
         .collect();
     let stage = Stage::new("dump/mutated-documents");
-    stage.run_all(&cases, |(n, _, o, x)| format!("{n} {o:?} open={x}"), |(_, d, o, x)| compare_dump(d, o, *x));
+    stage.run_all(
+        &cases,
+        |(n, _, o, x)| format!("{n} {o:?} open={x}"),
+        |(_, d, o, x)| compare_dump(d, o, *x),
+    );
     stage.finish();
 }
 
@@ -160,10 +197,32 @@ fn emit_option_grid() {
 
 fn run_grid(grid: &[EmitOptions]) {
     let b = bases();
-    let wanted = ["suite/229Q", "suite/2XXW", "suite/6BCT", "suite/9MMW", "suite/J9HZ", "suite/Q9WF", "suite/UGM3", "suite/M5C3", "suite/T26H", "suite/6JQW"];
-    let picks: Vec<&(String, Vec<Event>)> = b.events.iter().filter(|(n, _)| wanted.contains(&n.as_str()) || n.starts_with("c/examples/")).collect();
-    let items: Vec<(&str, &[Event], EmitOptions)> = picks.iter().flat_map(|(n, e)| grid.iter().map(move |o| (n.as_str(), e.as_slice(), *o))).collect();
+    let wanted = [
+        "suite/229Q",
+        "suite/2XXW",
+        "suite/6BCT",
+        "suite/9MMW",
+        "suite/J9HZ",
+        "suite/Q9WF",
+        "suite/UGM3",
+        "suite/M5C3",
+        "suite/T26H",
+        "suite/6JQW",
+    ];
+    let picks: Vec<&(String, Vec<Event>)> = b
+        .events
+        .iter()
+        .filter(|(n, _)| wanted.contains(&n.as_str()) || n.starts_with("c/examples/"))
+        .collect();
+    let items: Vec<(&str, &[Event], EmitOptions)> = picks
+        .iter()
+        .flat_map(|(n, e)| grid.iter().map(move |o| (n.as_str(), e.as_slice(), *o)))
+        .collect();
     let stage = Stage::new("emit/option-grid");
-    stage.run_all(&items, |(n, _, o)| format!("{n} {o:?}"), |(_, ev, o)| compare_emit(ev, o));
+    stage.run_all(
+        &items,
+        |(n, _, o)| format!("{n} {o:?}"),
+        |(_, ev, o)| compare_emit(ev, o),
+    );
     stage.finish();
 }

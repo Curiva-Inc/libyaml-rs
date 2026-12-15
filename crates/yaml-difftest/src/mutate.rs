@@ -17,6 +17,7 @@ impl Rng {
         r.next();
         r
     }
+    #[allow(clippy::should_implement_trait)] // a PRNG step, not an iterator
     pub fn next(&mut self) -> u64 {
         let mut x = self.0;
         x ^= x >> 12;
@@ -38,13 +39,73 @@ impl Rng {
 }
 
 pub const INTERESTING_BYTES: &[u8] = &[
-    0, 9, 10, 13, 0x20, 0x7f, 0x80, 0xc0, 0xff, b':', b'-', b'?', b'#', b'&', b'*', b'!', b'|', b'>', b'\'', b'"', b'%', b'@', b'`', b'[', b']', b'{', b'}', b',',
+    0, 9, 10, 13, 0x20, 0x7f, 0x80, 0xc0, 0xff, b':', b'-', b'?', b'#', b'&', b'*', b'!', b'|',
+    b'>', b'\'', b'"', b'%', b'@', b'`', b'[', b']', b'{', b'}', b',',
 ];
 
 pub const TOKENS: &[&str] = &[
-    "---\n", "...\n", "--- ", "... ", "%YAML 1.1\n", "%YAML 1.2\n", "%TAG !e! tag:e.com,2000:\n", "!!str ", "!!map ", "!!seq ", "!<tag:x> ", "!e!x ", "! ", "&a ", "&b ", "*a",
-    "*b", "? ", ": ", "- ", "[", "]", "{", "}", ", ", "|\n ", ">\n ", "|-\n ", ">+\n ", "|2\n  ", "'", "\"", "\\", "\\n", "\\x41", "\\u0041", "\\U0001F600", "\n", "\r\n", "\r",
-    "\u{85}", "\u{2028}", "\u{2029}", "\u{feff}", "\t", "  ", "    ", "# c\n", " #", ":\n", "- - ", "? ? ", "a: ", "\u{e9}", "\u{20ac}", "\u{1F600}", "%41", "%00", "<", ">", "!<", "~",
+    "---\n",
+    "...\n",
+    "--- ",
+    "... ",
+    "%YAML 1.1\n",
+    "%YAML 1.2\n",
+    "%TAG !e! tag:e.com,2000:\n",
+    "!!str ",
+    "!!map ",
+    "!!seq ",
+    "!<tag:x> ",
+    "!e!x ",
+    "! ",
+    "&a ",
+    "&b ",
+    "*a",
+    "*b",
+    "? ",
+    ": ",
+    "- ",
+    "[",
+    "]",
+    "{",
+    "}",
+    ", ",
+    "|\n ",
+    ">\n ",
+    "|-\n ",
+    ">+\n ",
+    "|2\n  ",
+    "'",
+    "\"",
+    "\\",
+    "\\n",
+    "\\x41",
+    "\\u0041",
+    "\\U0001F600",
+    "\n",
+    "\r\n",
+    "\r",
+    "\u{85}",
+    "\u{2028}",
+    "\u{2029}",
+    "\u{feff}",
+    "\t",
+    "  ",
+    "    ",
+    "# c\n",
+    " #",
+    ":\n",
+    "- - ",
+    "? ? ",
+    "a: ",
+    "\u{e9}",
+    "\u{20ac}",
+    "\u{1F600}",
+    "%41",
+    "%00",
+    "<",
+    ">",
+    "!<",
+    "~",
 ];
 
 fn chunk_bounds(rng: &mut Rng, len: usize, max: usize) -> (usize, usize) {
@@ -234,7 +295,10 @@ pub fn mutant_count(default: usize) -> usize {
 /// Inputs larger than 20 KB and the deeply nested flow inputs are not mutation bases (the point is structure, not
 /// size; deep flow nesting is quadratic in the C scanner too, so a mutant that keeps it is just slow).
 pub fn mutants(seed: u64, count: usize, corpus: &[Input]) -> Vec<Input> {
-    let bases: Vec<&Input> = corpus.iter().filter(|i| !i.data.is_empty() && i.data.len() <= 20_000 && !i.name.contains("deep-flow")).collect();
+    let bases: Vec<&Input> = corpus
+        .iter()
+        .filter(|i| !i.data.is_empty() && i.data.len() <= 20_000 && !i.name.contains("deep-flow"))
+        .collect();
     assert!(!bases.is_empty());
     let all: Vec<Input> = bases.iter().map(|i| (*i).clone()).collect();
     let mut rng = Rng::new(seed);
@@ -246,7 +310,10 @@ pub fn mutants(seed: u64, count: usize, corpus: &[Input]) -> Vec<Input> {
         let base = &all[rng.below(all.len())];
         let data = mutate(&mut rng, &base.data, &all);
         if seen.insert(data.clone()) {
-            out.push(Input::new(format!("mutant/{seed}/{}<{}", out.len(), base.name), data));
+            out.push(Input::new(
+                format!("mutant/{seed}/{}<{}", out.len(), base.name),
+                data,
+            ));
         }
     }
     out

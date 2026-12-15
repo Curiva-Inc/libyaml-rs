@@ -32,11 +32,8 @@ pub fn documents_from_input(input: &[u8]) -> Option<Vec<Document>> {
     let mut p = OracleParser::new();
     p.set_input_string(input);
     let mut out = Vec::new();
-    loop {
-        match p.load().ok()? {
-            Some(d) => out.push(d),
-            None => break,
-        }
+    while let Some(d) = p.load().ok()? {
+        out.push(d);
         if out.len() > 1000 {
             return None;
         }
@@ -49,17 +46,108 @@ pub fn documents_from_input(input: &[u8]) -> Option<Vec<Document>> {
 }
 
 const SPECIAL: &[&str] = &[
-    " ", "  ", "\t", "\n", "\n\n", "\r", "\r\n", ": ", " #", "#", "- ", "-", "?", "? ", "!", "&", "*", "\u{1}", "\u{7}", "\u{1b}", "\u{7f}", "\u{80}", "\u{85}", "\u{9f}", "\u{a0}",
-    "\u{2028}", "\u{2029}", "\u{feff}", "\u{fffe}", "\u{ffff}", "\u{1F600}", "\u{10ffff}", "\u{e9}", "\u{20ac}", "\0", "'", "\"", "\\", "%", "@", "`", "[", "]", "{", "}", ",", "|", ">", "---",
-    "...", "--- ", "... ", "key: value", " - x", "a  b", "a\n b", "a\n\nb", "\n a", " \n", "x ", " x", "\tx", "x\t",
+    " ",
+    "  ",
+    "\t",
+    "\n",
+    "\n\n",
+    "\r",
+    "\r\n",
+    ": ",
+    " #",
+    "#",
+    "- ",
+    "-",
+    "?",
+    "? ",
+    "!",
+    "&",
+    "*",
+    "\u{1}",
+    "\u{7}",
+    "\u{1b}",
+    "\u{7f}",
+    "\u{80}",
+    "\u{85}",
+    "\u{9f}",
+    "\u{a0}",
+    "\u{2028}",
+    "\u{2029}",
+    "\u{feff}",
+    "\u{fffe}",
+    "\u{ffff}",
+    "\u{1F600}",
+    "\u{10ffff}",
+    "\u{e9}",
+    "\u{20ac}",
+    "\0",
+    "'",
+    "\"",
+    "\\",
+    "%",
+    "@",
+    "`",
+    "[",
+    "]",
+    "{",
+    "}",
+    ",",
+    "|",
+    ">",
+    "---",
+    "...",
+    "--- ",
+    "... ",
+    "key: value",
+    " - x",
+    "a  b",
+    "a\n b",
+    "a\n\nb",
+    "\n a",
+    " \n",
+    "x ",
+    " x",
+    "\tx",
+    "x\t",
 ];
 
-const ANCHORS: &[&str] = &["a", "b", "a1", "A_b-c", "", "a b", "a\n", "\u{e9}", "a:b", "a,b", "[", "*", "&", "!"];
+const ANCHORS: &[&str] = &[
+    "a", "b", "a1", "A_b-c", "", "a b", "a\n", "\u{e9}", "a:b", "a,b", "[", "*", "&", "!",
+];
 
 const TAGS: &[&str] = &[
-    "tag:yaml.org,2002:str", "tag:yaml.org,2002:int", "tag:yaml.org,2002:null", "tag:yaml.org,2002:seq", "tag:yaml.org,2002:map", "tag:yaml.org,2002:binary", "!foo", "!", "!!", "!!str", "!<x>", "!e!x",
-    "tag:example.com,2000:x", "tag:example.com,2000:", "", "%41", "!a b", "!a\nb", "!a,b", "!a[b]", "!a{b}", "!a#b", "!a%b", "!\u{e9}", "tag:e.com,2000:a b", "tag:e.com,2000:a%20b", "tag:e.com,2000:\u{20ac}",
-    "x:y", "a", "tag:yaml.org,2002:", "!!", "!x!y",
+    "tag:yaml.org,2002:str",
+    "tag:yaml.org,2002:int",
+    "tag:yaml.org,2002:null",
+    "tag:yaml.org,2002:seq",
+    "tag:yaml.org,2002:map",
+    "tag:yaml.org,2002:binary",
+    "!foo",
+    "!",
+    "!!",
+    "!!str",
+    "!<x>",
+    "!e!x",
+    "tag:example.com,2000:x",
+    "tag:example.com,2000:",
+    "",
+    "%41",
+    "!a b",
+    "!a\nb",
+    "!a,b",
+    "!a[b]",
+    "!a{b}",
+    "!a#b",
+    "!a%b",
+    "!\u{e9}",
+    "tag:e.com,2000:a b",
+    "tag:e.com,2000:a%20b",
+    "tag:e.com,2000:\u{20ac}",
+    "x:y",
+    "a",
+    "tag:yaml.org,2002:",
+    "!!",
+    "!x!y",
 ];
 
 fn random_string(rng: &mut Rng, base: &str) -> String {
@@ -68,7 +156,11 @@ fn random_string(rng: &mut Rng, base: &str) -> String {
         1 => format!("{base}{}", rng.pick(SPECIAL)),
         2 => format!("{}{base}", rng.pick(SPECIAL)),
         3 => {
-            let idx: Vec<usize> = base.char_indices().map(|(i, _)| i).chain([base.len()]).collect();
+            let idx: Vec<usize> = base
+                .char_indices()
+                .map(|(i, _)| i)
+                .chain([base.len()])
+                .collect();
             let at = idx[rng.below(idx.len())];
             format!("{}{}{}", &base[..at], rng.pick(SPECIAL), &base[at..])
         }
@@ -79,7 +171,7 @@ fn random_string(rng: &mut Rng, base: &str) -> String {
             word.repeat(n / word.len().max(1) + 1)
         }
         5 => format!("{}{}{}", rng.pick(SPECIAL), base, rng.pick(SPECIAL)),
-        6 => base.replace(' ', *rng.pick(&["  ", "\t", "\n", " # ", ": "])),
+        6 => base.replace(' ', rng.pick(&["  ", "\t", "\n", " # ", ": "])),
         _ => format!("{base}{}{}", rng.pick(SPECIAL), rng.pick(SPECIAL)),
     }
 }
@@ -101,7 +193,14 @@ fn random_tag(rng: &mut Rng, keep: &Option<Vec<u8>>) -> Option<Vec<u8>> {
 }
 
 fn scalar_style(rng: &mut Rng) -> ScalarStyle {
-    *rng.pick(&[ScalarStyle::Any, ScalarStyle::Plain, ScalarStyle::SingleQuoted, ScalarStyle::DoubleQuoted, ScalarStyle::Literal, ScalarStyle::Folded])
+    *rng.pick(&[
+        ScalarStyle::Any,
+        ScalarStyle::Plain,
+        ScalarStyle::SingleQuoted,
+        ScalarStyle::DoubleQuoted,
+        ScalarStyle::Literal,
+        ScalarStyle::Folded,
+    ])
 }
 
 fn random_simple_event(rng: &mut Rng) -> Event {
@@ -114,32 +213,99 @@ fn random_simple_event(rng: &mut Rng) -> Event {
             quoted_implicit: rng.chance(2),
             style: scalar_style(rng),
         },
-        1 => EventData::Alias { anchor: rng.pick(ANCHORS).to_string() },
-        2 => EventData::SequenceStart { anchor: None, tag: None, implicit: rng.chance(2), style: *rng.pick(&[SequenceStyle::Any, SequenceStyle::Block, SequenceStyle::Flow]) },
+        1 => EventData::Alias {
+            anchor: rng.pick(ANCHORS).to_string(),
+        },
+        2 => EventData::SequenceStart {
+            anchor: None,
+            tag: None,
+            implicit: rng.chance(2),
+            style: *rng.pick(&[
+                SequenceStyle::Any,
+                SequenceStyle::Block,
+                SequenceStyle::Flow,
+            ]),
+        },
         3 => EventData::SequenceEnd,
-        4 => EventData::MappingStart { anchor: None, tag: None, implicit: rng.chance(2), style: *rng.pick(&[MappingStyle::Any, MappingStyle::Block, MappingStyle::Flow]) },
+        4 => EventData::MappingStart {
+            anchor: None,
+            tag: None,
+            implicit: rng.chance(2),
+            style: *rng.pick(&[MappingStyle::Any, MappingStyle::Block, MappingStyle::Flow]),
+        },
         5 => EventData::MappingEnd,
-        6 => EventData::DocumentStart { version_directive: None, tag_directives: Vec::new(), implicit: rng.chance(2) },
-        7 => EventData::DocumentEnd { implicit: rng.chance(2) },
+        6 => EventData::DocumentStart {
+            version_directive: None,
+            tag_directives: Vec::new(),
+            implicit: rng.chance(2),
+        },
+        7 => EventData::DocumentEnd {
+            implicit: rng.chance(2),
+        },
         _ => EventData::StreamEnd,
     };
-    Event { data, start_mark: Mark::default(), end_mark: Mark::default() }
+    Event {
+        data,
+        start_mark: Mark::default(),
+        end_mark: Mark::default(),
+    }
 }
 
 const DIRECTIVES: &[(&str, &str)] = &[
-    ("!e!", "tag:e.com,2000:"), ("!", "!"), ("!!", "tag:yaml.org,2002:"), ("!!", "tag:y,2002:"), ("!a!", "x y"), ("!a!", "tag:%41:"), ("e", "x"), ("!e", "x"), ("e!", "x"), ("!a-b_c!", "p:"),
-    ("!a b!", "p:"), ("!!", ""), ("!x!", "!"), ("!x!", "!y"), ("!x!", "a,b"), ("!x!", "a\u{e9}"), ("!x!", "tag:x,1:"),
+    ("!e!", "tag:e.com,2000:"),
+    ("!", "!"),
+    ("!!", "tag:yaml.org,2002:"),
+    ("!!", "tag:y,2002:"),
+    ("!a!", "x y"),
+    ("!a!", "tag:%41:"),
+    ("e", "x"),
+    ("!e", "x"),
+    ("e!", "x"),
+    ("!a-b_c!", "p:"),
+    ("!a b!", "p:"),
+    ("!!", ""),
+    ("!x!", "!"),
+    ("!x!", "!y"),
+    ("!x!", "a,b"),
+    ("!x!", "a\u{e9}"),
+    ("!x!", "tag:x,1:"),
 ];
 
 fn mutate_one_event(rng: &mut Rng, ev: &mut Event) {
     match &mut ev.data {
-        EventData::StreamStart { encoding } => *encoding = *rng.pick(&[Encoding::Any, Encoding::Utf8, Encoding::Utf16Le, Encoding::Utf16Be]),
-        EventData::DocumentStart { version_directive, tag_directives, implicit } => match rng.below(4) {
+        EventData::StreamStart { encoding } => {
+            *encoding = *rng.pick(&[
+                Encoding::Any,
+                Encoding::Utf8,
+                Encoding::Utf16Le,
+                Encoding::Utf16Be,
+            ])
+        }
+        EventData::DocumentStart {
+            version_directive,
+            tag_directives,
+            implicit,
+        } => match rng.below(4) {
             0 => *implicit = !*implicit,
-            1 => *version_directive = Some(*rng.pick(&[VersionDirective { major: 1, minor: 1 }, VersionDirective { major: 1, minor: 2 }, VersionDirective { major: 2, minor: 0 }, VersionDirective { major: 1, minor: 0 }, VersionDirective { major: 0, minor: 0 }, VersionDirective { major: -1, minor: 1 }])),
+            1 => {
+                *version_directive = Some(*rng.pick(&[
+                    VersionDirective { major: 1, minor: 1 },
+                    VersionDirective { major: 1, minor: 2 },
+                    VersionDirective { major: 2, minor: 0 },
+                    VersionDirective { major: 1, minor: 0 },
+                    VersionDirective { major: 0, minor: 0 },
+                    VersionDirective {
+                        major: -1,
+                        minor: 1,
+                    },
+                ]))
+            }
             2 => {
                 let (h, pfx) = *rng.pick(DIRECTIVES);
-                tag_directives.push(TagDirective { handle: h.to_string(), prefix: pfx.as_bytes().to_vec() });
+                tag_directives.push(TagDirective {
+                    handle: h.to_string(),
+                    prefix: pfx.as_bytes().to_vec(),
+                });
             }
             _ => {
                 *version_directive = None;
@@ -148,7 +314,14 @@ fn mutate_one_event(rng: &mut Rng, ev: &mut Event) {
         },
         EventData::DocumentEnd { implicit } => *implicit = !*implicit,
         EventData::Alias { anchor } => *anchor = rng.pick(ANCHORS).to_string(),
-        EventData::Scalar { anchor, tag, value, plain_implicit, quoted_implicit, style } => match rng.below(7) {
+        EventData::Scalar {
+            anchor,
+            tag,
+            value,
+            plain_implicit,
+            quoted_implicit,
+            style,
+        } => match rng.below(7) {
             0 => *style = scalar_style(rng),
             1 => *plain_implicit = !*plain_implicit,
             2 => *quoted_implicit = !*quoted_implicit,
@@ -156,13 +329,29 @@ fn mutate_one_event(rng: &mut Rng, ev: &mut Event) {
             4 => *tag = random_tag(rng, tag),
             _ => *value = random_string(rng, value),
         },
-        EventData::SequenceStart { anchor, tag, implicit, style } => match rng.below(4) {
-            0 => *style = *rng.pick(&[SequenceStyle::Any, SequenceStyle::Block, SequenceStyle::Flow]),
+        EventData::SequenceStart {
+            anchor,
+            tag,
+            implicit,
+            style,
+        } => match rng.below(4) {
+            0 => {
+                *style = *rng.pick(&[
+                    SequenceStyle::Any,
+                    SequenceStyle::Block,
+                    SequenceStyle::Flow,
+                ])
+            }
             1 => *implicit = !*implicit,
             2 => *anchor = random_opt_string(rng, ANCHORS, anchor),
             _ => *tag = random_tag(rng, tag),
         },
-        EventData::MappingStart { anchor, tag, implicit, style } => match rng.below(4) {
+        EventData::MappingStart {
+            anchor,
+            tag,
+            implicit,
+            style,
+        } => match rng.below(4) {
             0 => *style = *rng.pick(&[MappingStyle::Any, MappingStyle::Block, MappingStyle::Flow]),
             1 => *implicit = !*implicit,
             2 => *anchor = random_opt_string(rng, ANCHORS, anchor),
@@ -211,7 +400,12 @@ pub fn mutate_events(rng: &mut Rng, base: &[Event]) -> Vec<Event> {
 pub const WIDTHS: [i32; 9] = [-1, 0, 1, 2, 5, 20, 40, 80, 1000];
 pub const INDENTS: [i32; 7] = [0, 1, 2, 3, 4, 9, 10];
 pub const BREAKS: [Break; 4] = [Break::Any, Break::Cr, Break::Ln, Break::CrLn];
-pub const ENCODINGS: [Encoding; 4] = [Encoding::Any, Encoding::Utf8, Encoding::Utf16Le, Encoding::Utf16Be];
+pub const ENCODINGS: [Encoding; 4] = [
+    Encoding::Any,
+    Encoding::Utf8,
+    Encoding::Utf16Le,
+    Encoding::Utf16Be,
+];
 
 /// One uniformly random point of the option cross product (mostly string output; sometimes a tiny output limit or a
 /// failing writer to exercise the write-error paths).
@@ -242,7 +436,15 @@ pub fn all_options() -> Vec<EmitOptions> {
                 for indent in INDENTS {
                     for line_break in BREAKS {
                         for encoding in ENCODINGS {
-                            v.push(EmitOptions { canonical, unicode, width, indent, line_break, encoding, output: OutputKind::String(BIG_LIMIT) });
+                            v.push(EmitOptions {
+                                canonical,
+                                unicode,
+                                width,
+                                indent,
+                                line_break,
+                                encoding,
+                                output: OutputKind::String(BIG_LIMIT),
+                            });
                         }
                     }
                 }
@@ -265,10 +467,19 @@ pub fn mutate_documents(rng: &mut Rng, base: &[Document]) -> Vec<Document> {
         match rng.below(8) {
             0 => d.start_implicit = !d.start_implicit,
             1 => d.end_implicit = !d.end_implicit,
-            2 => d.version_directive = Some(*rng.pick(&[VersionDirective { major: 1, minor: 1 }, VersionDirective { major: 1, minor: 2 }, VersionDirective { major: 2, minor: 0 }])),
+            2 => {
+                d.version_directive = Some(*rng.pick(&[
+                    VersionDirective { major: 1, minor: 1 },
+                    VersionDirective { major: 1, minor: 2 },
+                    VersionDirective { major: 2, minor: 0 },
+                ]))
+            }
             3 => {
                 let (h, p) = *rng.pick(DIRECTIVES);
-                d.tag_directives.push(TagDirective { handle: h.to_string(), prefix: p.as_bytes().to_vec() });
+                d.tag_directives.push(TagDirective {
+                    handle: h.to_string(),
+                    prefix: p.as_bytes().to_vec(),
+                });
             }
             4 => {
                 if d.nodes.is_empty() {
@@ -302,8 +513,20 @@ pub fn mutate_documents(rng: &mut Rng, base: &[Document]) -> Vec<Document> {
                     0 => node.tag = rng.pick(TAGS).as_bytes().to_vec(),
                     1 => match &mut node.data {
                         NodeData::Scalar { style, .. } => *style = scalar_style(rng),
-                        NodeData::Sequence { style, .. } => *style = *rng.pick(&[SequenceStyle::Any, SequenceStyle::Block, SequenceStyle::Flow]),
-                        NodeData::Mapping { style, .. } => *style = *rng.pick(&[MappingStyle::Any, MappingStyle::Block, MappingStyle::Flow]),
+                        NodeData::Sequence { style, .. } => {
+                            *style = *rng.pick(&[
+                                SequenceStyle::Any,
+                                SequenceStyle::Block,
+                                SequenceStyle::Flow,
+                            ])
+                        }
+                        NodeData::Mapping { style, .. } => {
+                            *style = *rng.pick(&[
+                                MappingStyle::Any,
+                                MappingStyle::Block,
+                                MappingStyle::Flow,
+                            ])
+                        }
                     },
                     _ => {
                         if let NodeData::Scalar { value, .. } = &mut node.data {
@@ -323,10 +546,22 @@ pub fn events_size(events: &[Event]) -> usize {
         .iter()
         .map(|e| {
             64 + match &e.data {
-                EventData::Scalar { anchor, tag, value, .. } => value.len() + anchor.as_ref().map_or(0, |a| a.len()) + tag.as_ref().map_or(0, |t| t.len()),
+                EventData::Scalar {
+                    anchor, tag, value, ..
+                } => {
+                    value.len()
+                        + anchor.as_ref().map_or(0, |a| a.len())
+                        + tag.as_ref().map_or(0, |t| t.len())
+                }
                 EventData::Alias { anchor } => anchor.len(),
-                EventData::SequenceStart { anchor, tag, .. } | EventData::MappingStart { anchor, tag, .. } => anchor.as_ref().map_or(0, |a| a.len()) + tag.as_ref().map_or(0, |t| t.len()),
-                EventData::DocumentStart { tag_directives, .. } => tag_directives.iter().map(|d| d.handle.len() + d.prefix.len()).sum(),
+                EventData::SequenceStart { anchor, tag, .. }
+                | EventData::MappingStart { anchor, tag, .. } => {
+                    anchor.as_ref().map_or(0, |a| a.len()) + tag.as_ref().map_or(0, |t| t.len())
+                }
+                EventData::DocumentStart { tag_directives, .. } => tag_directives
+                    .iter()
+                    .map(|d| d.handle.len() + d.prefix.len())
+                    .sum(),
                 _ => 0,
             }
         })
@@ -337,7 +572,11 @@ pub fn events_size(events: &[Event]) -> usize {
 pub fn documents_size(docs: &[Document]) -> usize {
     docs.iter()
         .map(|d| {
-            64 + d.tag_directives.iter().map(|t| t.handle.len() + t.prefix.len()).sum::<usize>()
+            64 + d
+                .tag_directives
+                .iter()
+                .map(|t| t.handle.len() + t.prefix.len())
+                .sum::<usize>()
                 + d.nodes
                     .iter()
                     .map(|n| {

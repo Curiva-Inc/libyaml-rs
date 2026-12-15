@@ -9,7 +9,11 @@ use yaml_difftest::harness::*;
 fn tokens_whole_input() {
     let corpus = corpus_with_reencodings();
     let stage = Stage::new("tokens/whole");
-    stage.run_all(&corpus, |i| i.name.clone(), |i| compare_tokens(&i.data, i.encoding, Chunking::Whole));
+    stage.run_all(
+        &corpus,
+        |i| i.name.clone(),
+        |i| compare_tokens(&i.data, i.encoding, Chunking::Whole),
+    );
     stage.finish();
 }
 
@@ -22,7 +26,11 @@ fn tokens_chunked_and_failing_readers() {
         .flat_map(|i| all_chunkings().into_iter().skip(1).map(move |c| (i, c)))
         .collect();
     let stage = Stage::new("tokens/chunked");
-    stage.run_all(&items, |(i, c)| format!("{} {c:?}", i.name), |(i, c)| compare_tokens(&i.data, i.encoding, *c));
+    stage.run_all(
+        &items,
+        |(i, c)| format!("{} {c:?}", i.name),
+        |(i, c)| compare_tokens(&i.data, i.encoding, *c),
+    );
     stage.finish();
 }
 
@@ -32,9 +40,17 @@ fn tokens_forced_encoding() {
     let items: Vec<(&Input, Encoding)> = corpus
         .iter()
         .filter(|i| i.data.len() <= 6000)
-        .flat_map(|i| [Encoding::Utf8, Encoding::Utf16Le, Encoding::Utf16Be].into_iter().map(move |e| (i, e)))
+        .flat_map(|i| {
+            [Encoding::Utf8, Encoding::Utf16Le, Encoding::Utf16Be]
+                .into_iter()
+                .map(move |e| (i, e))
+        })
         .collect();
     let stage = Stage::new("tokens/forced-encoding");
-    stage.run_all(&items, |(i, e)| format!("{} {e:?}", i.name), |(i, e)| compare_tokens(&i.data, Some(*e), Chunking::Whole));
+    stage.run_all(
+        &items,
+        |(i, e)| format!("{} {e:?}", i.name),
+        |(i, e)| compare_tokens(&i.data, Some(*e), Chunking::Whole),
+    );
     stage.finish();
 }
