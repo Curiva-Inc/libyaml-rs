@@ -51,7 +51,12 @@ impl Emitter {
         let data = std::mem::take(&mut self.buf);
         let result = self.flush_data(&data);
         let mut data = data;
-        data.clear();
+        // After a failed UTF-16 write the C recode loop has already advanced `buffer.pointer` to `buffer.last`, so
+        // the failed chunk stays pending and is re-sent by the next flush (the UTF-8 path leaves the pointer at the
+        // start, so there the chunk is simply overwritten).
+        if !(result.is_err() && self.encoding != Encoding::Utf8) {
+            data.clear();
+        }
         self.buf = data;
         result
     }
