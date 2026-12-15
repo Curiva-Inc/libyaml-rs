@@ -1,0 +1,11 @@
+[package]
+name = "yaml-fuzz"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Std-loop fuzz harnesses for the yaml crate (parser, loader, emitter, dumper): no panics allowed. No external fuzz engine."
+publish = false
+
+[dependencies]
+yaml = { path = "../yaml" }

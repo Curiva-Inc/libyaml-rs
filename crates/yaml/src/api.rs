@@ -108,13 +108,19 @@ impl Parser {
     /// C: `yaml_parser_set_input_file` / `yaml_parser_set_input`: any reader. A read error is the C handler
     /// returning 0 (`"input error"`); `Ok(0)` is end of input. The source can be set only once.
     pub fn set_input<R: Read + 'static>(&mut self, reader: R) {
-        debug_assert!(self.read_handler.is_none(), "You can set the source only once.");
+        debug_assert!(
+            self.read_handler.is_none(),
+            "You can set the source only once."
+        );
         self.read_handler = Some(Box::new(reader));
     }
 
     /// C: `yaml_parser_set_encoding`. Must be called before reading, and only once.
     pub fn set_encoding(&mut self, encoding: Encoding) {
-        debug_assert!(self.encoding == Encoding::Any, "Encoding is already set or detected.");
+        debug_assert!(
+            self.encoding == Encoding::Any,
+            "Encoding is already set or detected."
+        );
         self.encoding = encoding;
     }
 
@@ -137,13 +143,21 @@ impl Parser {
 impl Token {
     /// C: `yaml_token_delete` is just `drop`.
     pub fn new(data: TokenData, start_mark: Mark, end_mark: Mark) -> Token {
-        Token { data, start_mark, end_mark }
+        Token {
+            data,
+            start_mark,
+            end_mark,
+        }
     }
 }
 
 impl Event {
     fn make(data: EventData) -> Event {
-        Event { data, start_mark: Mark::default(), end_mark: Mark::default() }
+        Event {
+            data,
+            start_mark: Mark::default(),
+            end_mark: Mark::default(),
+        }
     }
 
     /// C: `yaml_stream_start_event_initialize`.
@@ -176,7 +190,9 @@ impl Event {
 
     /// C: `yaml_alias_event_initialize`.
     pub fn alias(anchor: &str) -> Event {
-        Event::make(EventData::Alias { anchor: anchor.to_string() })
+        Event::make(EventData::Alias {
+            anchor: anchor.to_string(),
+        })
     }
 
     /// C: `yaml_scalar_event_initialize`.
@@ -277,7 +293,10 @@ impl Document {
     pub fn add_scalar(&mut self, tag: Option<&str>, value: &str, style: ScalarStyle) -> NodeItem {
         self.push_node(Node {
             tag: tag.unwrap_or(DEFAULT_SCALAR_TAG).as_bytes().to_vec(),
-            data: NodeData::Scalar { value: value.to_string(), style },
+            data: NodeData::Scalar {
+                value: value.to_string(),
+                style,
+            },
             start_mark: Mark::default(),
             end_mark: Mark::default(),
         })
@@ -287,7 +306,10 @@ impl Document {
     pub fn add_sequence(&mut self, tag: Option<&str>, style: SequenceStyle) -> NodeItem {
         self.push_node(Node {
             tag: tag.unwrap_or(DEFAULT_SEQUENCE_TAG).as_bytes().to_vec(),
-            data: NodeData::Sequence { items: Vec::new(), style },
+            data: NodeData::Sequence {
+                items: Vec::new(),
+                style,
+            },
             start_mark: Mark::default(),
             end_mark: Mark::default(),
         })
@@ -297,7 +319,10 @@ impl Document {
     pub fn add_mapping(&mut self, tag: Option<&str>, style: MappingStyle) -> NodeItem {
         self.push_node(Node {
             tag: tag.unwrap_or(DEFAULT_MAPPING_TAG).as_bytes().to_vec(),
-            data: NodeData::Mapping { pairs: Vec::new(), style },
+            data: NodeData::Mapping {
+                pairs: Vec::new(),
+                style,
+            },
             start_mark: Mark::default(),
             end_mark: Mark::default(),
         })
@@ -325,7 +350,12 @@ impl Document {
     }
 
     /// C: `yaml_document_append_mapping_pair`. Invalid ids return `false` (the C asserts).
-    pub fn append_mapping_pair(&mut self, mapping: NodeItem, key: NodeItem, value: NodeItem) -> bool {
+    pub fn append_mapping_pair(
+        &mut self,
+        mapping: NodeItem,
+        key: NodeItem,
+        value: NodeItem,
+    ) -> bool {
         let n = self.nodes.len() as NodeItem;
         if !(key > 0 && key <= n && value > 0 && value <= n && mapping > 0 && mapping <= n) {
             return false;
