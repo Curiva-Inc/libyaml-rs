@@ -187,8 +187,7 @@ impl Parser {
                             };
 
                             // Check and decode the trailing octets.
-                            for k in 1..width {
-                                let octet = raw[k];
+                            for (k, &octet) in raw.iter().enumerate().take(width).skip(1) {
                                 // Check if the octet is valid.
                                 if octet & 0xC0 != 0x80 {
                                     let off = self.offset + k;
