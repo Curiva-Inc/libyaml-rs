@@ -20,11 +20,13 @@ fn child_at(node: &Node, pos: usize) -> Option<NodeItem> {
     match &node.data {
         NodeData::Scalar { .. } => None,
         NodeData::Sequence { items, .. } => items.get(pos).copied(),
-        NodeData::Mapping { pairs, .. } => {
-            pairs
-                .get(pos / 2)
-                .map(|p| if pos.is_multiple_of(2) { p.key } else { p.value })
-        }
+        NodeData::Mapping { pairs, .. } => pairs.get(pos / 2).map(|p| {
+            if pos.is_multiple_of(2) {
+                p.key
+            } else {
+                p.value
+            }
+        }),
     }
 }
 
