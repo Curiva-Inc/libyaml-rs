@@ -9,3 +9,12 @@ publish = false
 
 [dependencies]
 yaml = { path = "../yaml" }
+# Test oracle only: with the `oracle` feature a round trip that fails is re-run through the original C library, and a
+# failure that the C reproduces byte for byte is classified as libyaml's own behaviour instead of a port bug.
+yaml-oracle = { path = "../yaml-oracle", optional = true }
+
+[features]
+# On by default so that `cargo run -p yaml-fuzz` (and `cargo xtask test-all`) classify libyaml's own non-round-tripping
+# streams correctly; `--no-default-features` gives a build without the C library (then every failure is reported).
+default = ["oracle"]
+oracle = ["dep:yaml-oracle"]

@@ -1,6 +1,6 @@
 //! The fuzz driver: iterations, panic capture, watchdog, crash files.
 
-use crate::{corpus, mutate::mutate, targets, Rng};
+use crate::{corpus, mutate::mutate, roundtrip, targets, Rng};
 use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 pub enum Target {
     Parser,
     Emitter,
+    Roundtrip,
 }
 
 impl Target {
@@ -19,6 +20,7 @@ impl Target {
         match self {
             Target::Parser => "parser",
             Target::Emitter => "emitter",
+            Target::Roundtrip => "roundtrip",
         }
     }
 }
@@ -28,7 +30,7 @@ pub struct Config {
     pub target: Target,
     pub seed: u64,
     pub iterations: u64,
-    /// Maximum size of a generated input in bytes.
+    /// Maximum size of a generated input in bytes (one iteration in 300; the others stay under 4096).
     pub max_len: usize,
     /// A single iteration taking longer than this is reported as a hang and aborts the run.
     pub hang_seconds: u64,
@@ -42,7 +44,7 @@ impl Config {
             seed: 1,
             iterations: 100_000,
             max_len: 1 << 18,
-            hang_seconds: 120,
+            hang_seconds: 60,
             findings_dir: PathBuf::from("fuzz-findings"),
         }
     }
@@ -52,6 +54,11 @@ impl Config {
 pub struct Summary {
     pub iterations: u64,
     pub panics: u64,
+    /// Round-trip comparisons made / round trips that did not hold (roundtrip target only).
+    pub checked: u64,
+    pub mismatches: u64,
+    /// Round trips that fail the same way in the original C library (needs `--features oracle`).
+    pub explained_by_c: u64,
     pub bytes: u64,
 }
 
@@ -126,7 +133,13 @@ fn run_inner(cfg: &Config) -> Summary {
         let data = if rng.chance(10) {
             base.clone()
         } else {
-            mutate(&mut rng, base, &seeds, cfg.max_len)
+            // Mostly small inputs (throughput), now and then one up to the full limit (deep nesting, long scalars).
+            let cap = if rng.chance(300) {
+                cfg.max_len
+            } else {
+                cfg.max_len.min(4096)
+            };
+            mutate(&mut rng, base, &seeds, cap)
         };
         {
             let mut g = current.lock().unwrap();
@@ -136,10 +149,30 @@ fn run_inner(cfg: &Config) -> Summary {
         // Advance the main rng so that the next iteration differs even though `local` is consumed by the target.
         rng.next_u64();
         let target = cfg.target;
+        let mut rt = roundtrip::Stats::default();
+        let mut mismatch = None;
         let result = catch_unwind(AssertUnwindSafe(|| match target {
             Target::Parser => targets::parser_target(&data, &mut local),
             Target::Emitter => targets::emitter_target(&data, &mut local),
+            Target::Roundtrip => {
+                mismatch = roundtrip::roundtrip_target(&data, &mut local, &mut rt);
+            }
         }));
+        summary.checked += rt.checked;
+        summary.mismatches += rt.mismatches;
+        summary.explained_by_c += rt.explained_by_c;
+        if let Some(m) = rt.sample_explained {
+            if summary.explained_by_c <= 3 {
+                save(cfg, "c-identical", iter, &data, &m);
+            }
+        }
+        if let Some(m) = mismatch {
+            if summary.mismatches <= 20 {
+                let head: String = m.lines().next().unwrap_or("").chars().take(300).collect();
+                eprintln!("MISMATCH in iteration {iter}: {head}");
+                save(cfg, "mismatch", iter, &data, &m);
+            }
+        }
         summary.iterations += 1;
         summary.bytes += data.len() as u64;
         if result.is_err() {

@@ -137,6 +137,39 @@ fn load_documents_match_c() {
 }
 
 #[test]
+fn short_reads_and_read_errors_match_c() {
+    let mut inputs = yaml_args();
+    inputs.push(os("a: caf\u{e9} \u{1F600}\nb: [1, 2, {c: d}]\n"
+        .repeat(30)
+        .as_bytes()));
+    let out = both("short_reads", &inputs);
+    // Reader errors (bad UTF-8) surface when the bad bytes are reached, so streams differ only when error != 0.
+    assert!(
+        !out.contains("same events=0 calls>0=1 error=0"),
+        "short reads changed the event stream:\n{out}"
+    );
+    assert!(out.contains("short reads: same events=1"), "{out}");
+    assert!(out.contains("problem=input error"), "{out}");
+}
+
+#[test]
+fn full_api_parse_load_modify_dump_matches_c() {
+    let mut inputs = yaml_args();
+    inputs.push(os(
+        b"- a\n- b\n---\nk: [b, c]\n...\n---\n&x \"caf\xc3\xa9 \xe2\x98\xba\": *x\n",
+    ));
+    inputs.push(os(
+        b"%TAG !e! tag:example.com,2000:\n--- !e!map\nlong: some long text that wraps when the width is small, ok\nb: |\n  lit\n",
+    ));
+    let out = both("full_api", &inputs);
+    for v in 0..4 {
+        assert!(out.contains(&format!("variant {v}: ok=1 error=0")), "{out}");
+    }
+    assert!(out.contains("append seq item: 1"), "{out}");
+    assert!(out.contains("added-key"), "{out}");
+}
+
+#[test]
 fn file_inputs_match_c() {
     let dir = common::scratch_dir("file-inputs");
     let mut args = Vec::new();

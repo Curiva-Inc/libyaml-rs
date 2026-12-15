@@ -3,11 +3,13 @@
 //! * [`Rng`]: xorshift64* with a fixed, user-given seed (every run is reproducible).
 //! * [`corpus`]: seeds from the yaml-test-suite checkout (if present) and a built-in set.
 //! * [`mutate`]: byte-level and structure-aware mutations.
+//! * [`roundtrip`]: events -> emit -> reparse and document -> dump -> reload equality checks.
 //! * [`targets`]: the code under test. Each target returns normally for every input; a panic is a bug.
 //! * [`run`]: the driver: iterations, panic capture, crash files under `fuzz-findings/`.
 
 pub mod corpus;
 pub mod mutate;
+pub mod roundtrip;
 pub mod run;
 pub mod targets;
 
