@@ -369,12 +369,16 @@ pub fn edge_inputs() -> Vec<Input> {
     }
     // Deep nesting.
     for n in [100, 999, 1000, 1001, 1024, 2000, 10_000, 20_000, 100_000] {
-        add(&format!("deep-flow-seq-{n}"), (rep("[", n) + &rep("]", n)).as_bytes());
-        add(&format!("deep-flow-map-{n}"), (rep("{", n) + &rep("}", n)).as_bytes());
-        add(&format!("deep-flow-seq-open-{n}"), rep("[", n).as_bytes());
-        add(&format!("deep-flow-map-open-{n}"), rep("{", n).as_bytes());
-        add(&format!("deep-flow-map-keys-{n}"), (rep("{a: ", n) + "x" + &rep("}", n)).as_bytes());
-        add(&format!("deep-flow-mixed-{n}"), (rep("[{", n / 2) + &rep("}]", n / 2)).as_bytes());
+        // The flow cases are quadratic in the C scanner too (the simple-key stack is walked per token), so they stop
+        // at 10000 levels: the C's own nesting limit (1000) is exercised well before that.
+        if n <= 10_000 {
+            add(&format!("deep-flow-seq-{n}"), (rep("[", n) + &rep("]", n)).as_bytes());
+            add(&format!("deep-flow-map-{n}"), (rep("{", n) + &rep("}", n)).as_bytes());
+            add(&format!("deep-flow-seq-open-{n}"), rep("[", n).as_bytes());
+            add(&format!("deep-flow-map-open-{n}"), rep("{", n).as_bytes());
+            add(&format!("deep-flow-map-keys-{n}"), (rep("{a: ", n) + "x" + &rep("}", n)).as_bytes());
+            add(&format!("deep-flow-mixed-{n}"), (rep("[{", n / 2) + &rep("}]", n / 2)).as_bytes());
+        }
         add(&format!("deep-block-seq-{n}"), rep("- ", n).as_bytes());
         add(&format!("deep-block-map-{n}"), (rep("? ", n) + "a").as_bytes());
         add(&format!("deep-block-colon-{n}"), (rep("a: ", n) + "b").as_bytes());

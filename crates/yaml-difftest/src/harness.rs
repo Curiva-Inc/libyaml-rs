@@ -129,7 +129,8 @@ impl Stage {
     /// Runs `f` over all items on all cores (big stacks: the port and the C recurse on deep documents).
     pub fn run_all<T: Sync>(&self, items: &[T], name: impl Fn(&T) -> String + Sync, f: impl Fn(&T) -> Result<Outcome, String> + Sync) {
         let next = AtomicUsize::new(0);
-        let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(20);
+        let trace = env_flag("YAML_DIFFTEST_TRACE");
+        let threads = env_usize("YAML_DIFFTEST_THREADS", std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4).min(20));
         std::thread::scope(|s| {
             for _ in 0..threads {
                 std::thread::Builder::new()
@@ -140,7 +141,18 @@ impl Stage {
                         }
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(item) = items.get(i) else { break };
+                        if trace {
+                            eprintln!("TRACE {} {}", self.name, name(item));
+                        }
+                        let started = std::time::Instant::now();
                         let r = f(item);
+                        if trace {
+                            eprintln!("DONE {} {}", self.name, name(item));
+                        }
+                        let took = started.elapsed();
+                        if took.as_secs() >= 3 {
+                            println!("  slow case ({:.1}s) in stage {}: {}", took.as_secs_f64(), self.name, name(item));
+                        }
                         self.record(&name(item), r);
                     })
                     .unwrap();

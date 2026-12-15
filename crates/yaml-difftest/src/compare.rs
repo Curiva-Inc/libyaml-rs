@@ -10,6 +10,11 @@ use std::rc::Rc;
 use yaml::*;
 use yaml_oracle::{OracleEmitter, OracleParser};
 
+/// Output limit of a "never fails" string output (calloc'd lazily by the oracle wrapper). Outputs can be several MB
+/// (deeply nested documents with a big indent); hitting the limit with UTF-16 would send the C into its
+/// memory-unsafe write-error path, see `eventgen::c_safe_options`.
+pub const BIG_LIMIT: usize = 256 << 20;
+
 pub type CmpResult = Result<Outcome, String>;
 
 // ------------------------------------------------------------------------------------------------ input setup
@@ -258,7 +263,7 @@ impl Default for EmitOptions {
             indent: 0,
             line_break: Break::Any,
             encoding: Encoding::Any,
-            output: OutputKind::String(8 << 20),
+            output: OutputKind::String(BIG_LIMIT),
         }
     }
 }

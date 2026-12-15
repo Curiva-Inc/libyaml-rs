@@ -1,7 +1,7 @@
 //! Event streams and documents for the emitter/dumper comparisons: taken from the C parser over the corpus (valid
 //! input only), then mutated; plus the emitter option grids.
 
-use crate::compare::{EmitOptions, OutputKind};
+use crate::compare::{EmitOptions, OutputKind, BIG_LIMIT};
 use crate::mutate::Rng;
 use yaml::*;
 use yaml_oracle::OracleParser;
@@ -220,7 +220,7 @@ pub fn sample_options(rng: &mut Rng) -> EmitOptions {
         0 => OutputKind::String(*rng.pick(&[0usize, 1, 2, 3, 10, 100, 1000, 20_000])),
         1 => OutputKind::Writer(None),
         2 => OutputKind::Writer(Some(*rng.pick(&[0usize, 1, 10, 100, 20_000]))),
-        _ => OutputKind::String(8 << 20),
+        _ => OutputKind::String(BIG_LIMIT),
     };
     EmitOptions {
         canonical: rng.chance(2),
@@ -242,7 +242,7 @@ pub fn all_options() -> Vec<EmitOptions> {
                 for indent in INDENTS {
                     for line_break in BREAKS {
                         for encoding in ENCODINGS {
-                            v.push(EmitOptions { canonical, unicode, width, indent, line_break, encoding, output: OutputKind::String(8 << 20) });
+                            v.push(EmitOptions { canonical, unicode, width, indent, line_break, encoding, output: OutputKind::String(BIG_LIMIT) });
                         }
                     }
                 }
@@ -315,4 +315,68 @@ pub fn mutate_documents(rng: &mut Rng, base: &[Document]) -> Vec<Document> {
         }
     }
     v
+}
+
+/// Rough size in bytes of an event stream's text (values, anchors, tags, directives).
+pub fn events_size(events: &[Event]) -> usize {
+    events
+        .iter()
+        .map(|e| {
+            64 + match &e.data {
+                EventData::Scalar { anchor, tag, value, .. } => value.len() + anchor.as_ref().map_or(0, |a| a.len()) + tag.as_ref().map_or(0, |t| t.len()),
+                EventData::Alias { anchor } => anchor.len(),
+                EventData::SequenceStart { anchor, tag, .. } | EventData::MappingStart { anchor, tag, .. } => anchor.as_ref().map_or(0, |a| a.len()) + tag.as_ref().map_or(0, |t| t.len()),
+                EventData::DocumentStart { tag_directives, .. } => tag_directives.iter().map(|d| d.handle.len() + d.prefix.len()).sum(),
+                _ => 0,
+            }
+        })
+        .sum()
+}
+
+/// Rough size in bytes of the text of a set of documents.
+pub fn documents_size(docs: &[Document]) -> usize {
+    docs.iter()
+        .map(|d| {
+            64 + d.tag_directives.iter().map(|t| t.handle.len() + t.prefix.len()).sum::<usize>()
+                + d.nodes
+                    .iter()
+                    .map(|n| {
+                        64 + n.tag.len()
+                            + match &n.data {
+                                NodeData::Scalar { value, .. } => value.len(),
+                                NodeData::Sequence { items, .. } => items.len() * 4,
+                                NodeData::Mapping { pairs, .. } => pairs.len() * 8,
+                            }
+                    })
+                    .sum::<usize>()
+        })
+        .sum()
+}
+
+/// The original C is memory-unsafe after a failed write with a UTF-16 output: `yaml_emitter_flush` recodes the whole
+/// still-pending buffer into `raw_buffer` again on every retry without resetting `raw_buffer.last`, so enough data
+/// overflows the fixed 32 KiB raw buffer on the heap (found by this harness: double free / SIGSEGV in the oracle).
+/// Cases of that kind are not comparable by definition, so large inputs get an output that does not fail.
+pub fn c_safe_options(mut opts: EmitOptions, size: usize) -> EmitOptions {
+    let failing = !matches!(opts.output, OutputKind::String(l) if l >= BIG_LIMIT);
+    if failing && opts.encoding != Encoding::Utf8 && size > 1000 {
+        opts.output = OutputKind::String(BIG_LIMIT);
+    }
+    opts
+}
+
+/// Maximum collection nesting depth of an event stream.
+pub fn max_depth(events: &[Event]) -> usize {
+    let (mut depth, mut max) = (0usize, 0usize);
+    for e in events {
+        match e.data {
+            EventData::SequenceStart { .. } | EventData::MappingStart { .. } => {
+                depth += 1;
+                max = max.max(depth);
+            }
+            EventData::SequenceEnd | EventData::MappingEnd => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    max
 }
