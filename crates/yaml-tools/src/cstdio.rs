@@ -53,7 +53,11 @@ pub fn put(s: &[u8]) {
     let mut st = STDOUT.lock().unwrap_or_else(|e| e.into_inner());
     let mut s = s;
     let mut to_do = s.len();
-    let avail = if st.allocated { st.cap - st.buf.len() } else { 0 };
+    let avail = if st.allocated {
+        st.cap - st.buf.len()
+    } else {
+        0
+    };
     if avail > 0 {
         let c = avail.min(to_do);
         st.buf.extend_from_slice(&s[..c]);

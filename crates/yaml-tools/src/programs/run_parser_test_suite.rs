@@ -192,4 +192,3 @@ pub fn main(argv: &[Vec<u8>]) -> i32 {
     cstdio::flush();
     0
 }
-

@@ -121,7 +121,8 @@ fn compare_documents(d1: &Document, d2: &Document) -> bool {
         return false;
     }
     for (a, b) in d1.tag_directives.iter().zip(&d2.tag_directives) {
-        if !strcmp_eq(a.handle.as_bytes(), b.handle.as_bytes()) || !strcmp_eq(&a.prefix, &b.prefix) {
+        if !strcmp_eq(a.handle.as_bytes(), b.handle.as_bytes()) || !strcmp_eq(&a.prefix, &b.prefix)
+        {
             return false;
         }
     }

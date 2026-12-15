@@ -289,12 +289,9 @@ pub fn main(argv: &[Vec<u8>]) -> i32 {
         } else if line.starts("=ALI") {
             match line.get_anchor(b'*') {
                 // yaml_alias_event_initialize: assert(anchor)
-                None => cstdio::assert_fail(
-                    "src/api.c",
-                    803,
-                    "yaml_alias_event_initialize",
-                    "anchor",
-                ),
+                None => {
+                    cstdio::assert_fail("src/api.c", 803, "yaml_alias_event_initialize", "anchor")
+                }
                 Some(a) => evt::alias(&a),
             }
         } else {

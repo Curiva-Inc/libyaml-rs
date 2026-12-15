@@ -109,7 +109,9 @@ fn compare_events(e1: &Event, e2: &Event) -> bool {
                 return false;
             }
             for (a, b) in t1.iter().zip(t2) {
-                if !strcmp_eq(a.handle.as_bytes(), b.handle.as_bytes()) || !strcmp_eq(&a.prefix, &b.prefix) {
+                if !strcmp_eq(a.handle.as_bytes(), b.handle.as_bytes())
+                    || !strcmp_eq(&a.prefix, &b.prefix)
+                {
                     return false;
                 }
             }

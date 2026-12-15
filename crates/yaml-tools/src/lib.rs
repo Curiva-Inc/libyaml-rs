@@ -8,6 +8,8 @@
 //! Safe Rust only, std only.
 
 #![forbid(unsafe_code)]
+// The ports keep the C control flow (index loops over argv, repeated branches) so they diff against the C.
+#![allow(clippy::needless_range_loop, clippy::if_same_then_else)]
 
 pub mod cstdio;
 pub mod cutil;

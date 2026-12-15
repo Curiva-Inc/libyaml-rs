@@ -144,7 +144,14 @@ pub fn scalar_c(
     quoted_implicit: bool,
     style: ScalarStyle,
 ) -> Option<Event> {
-    scalar(anchor, tag, cstr(value), plain_implicit, quoted_implicit, style)
+    scalar(
+        anchor,
+        tag,
+        cstr(value),
+        plain_implicit,
+        quoted_implicit,
+        style,
+    )
 }
 
 /// `yaml_sequence_start_event_initialize`.

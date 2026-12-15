@@ -1,8 +1,8 @@
 //! The option loop and help text shared (verbatim in the C) by the example programs.
 
+use crate::cprintf;
 use crate::cstdio;
 use crate::cutil::cstr;
-use crate::cprintf;
 
 pub struct Opts {
     pub canonical: bool,

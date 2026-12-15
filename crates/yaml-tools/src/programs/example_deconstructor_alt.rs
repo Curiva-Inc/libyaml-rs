@@ -143,7 +143,12 @@ fn body(parser: &mut Parser, emitter: &mut Emitter) -> Result<(), Fail> {
             } => {
                 kv(d, props, "type", "DOCUMENT-START")?;
                 if let Some(v) = version_directive {
-                    let key = id(evt::doc_add_scalar_c(d, None, b"version", ScalarStyle::Plain))?;
+                    let key = id(evt::doc_add_scalar_c(
+                        d,
+                        None,
+                        b"version",
+                        ScalarStyle::Plain,
+                    ))?;
                     let map = id(evt::doc_add_mapping(d, None, MappingStyle::Flow))?;
                     pair(d, props, key, map)?;
                     kv_tag(d, map, "major", INT, &v.major.to_string())?;
@@ -197,7 +202,12 @@ fn body(parser: &mut Parser, emitter: &mut Emitter) -> Result<(), Fail> {
                 ))?;
                 pair(d, props, k, v)?;
                 // Typo kept from the C: the implicit map is stored under "version".
-                let key = id(evt::doc_add_scalar_c(d, None, b"version", ScalarStyle::Plain))?;
+                let key = id(evt::doc_add_scalar_c(
+                    d,
+                    None,
+                    b"version",
+                    ScalarStyle::Plain,
+                ))?;
                 let map = id(evt::doc_add_mapping(d, None, MappingStyle::Flow))?;
                 pair(d, props, key, map)?;
                 kv_bool(d, map, "plain", *plain_implicit)?;

@@ -2,7 +2,7 @@
 use crate::cstdio;
 use crate::cutil::{file_input, fopen_rb};
 use crate::{c_assert, cprintf};
-use yaml::{Parser, EventData};
+use yaml::{EventData, Parser};
 
 const FILE: &str = "run-parser.c";
 

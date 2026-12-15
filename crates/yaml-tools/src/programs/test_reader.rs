@@ -136,7 +136,11 @@ fn check_long(input: &[u8], name: &str) -> i32 {
             failed = 1;
             break;
         }
-        let (ch0, ch1) = if k % 2 == 1 { (0xd0u8, 0x90u8) } else { (0xd0, 0xaf) };
+        let (ch0, ch1) = if k % 2 == 1 {
+            (0xd0u8, 0x90u8)
+        } else {
+            (0xd0, 0xaf)
+        };
         let (ptr, _, unread) = parser.reader_positions();
         let (b0, b1) = (parser.reader_buffer()[ptr], parser.reader_buffer()[ptr + 1]);
         if b0 != ch0 || b1 != ch1 {
