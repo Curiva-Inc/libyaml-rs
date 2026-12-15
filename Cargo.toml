@@ -1,0 +1,22 @@
+[workspace]
+resolver = "2"
+members = ["crates/yaml", "crates/xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/Curiva-Inc/libyaml-rs"
+
+[profile.release]
+opt-level = 3
+debug = false
+
+[profile.test]
+opt-level = 2
+
+# Optimised like release, but with integer-overflow checks and debug assertions in the port; used for fuzzing.
+[profile.fuzzcheck]
+inherits = "release"
+overflow-checks = true
+debug-assertions = true

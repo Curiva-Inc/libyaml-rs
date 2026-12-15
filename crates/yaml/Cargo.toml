@@ -1,0 +1,9 @@
+[package]
+name = "yaml"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Rust port of libyaml 0.2.5: YAML 1.1 reader, scanner, parser, emitter, loader and dumper."
+
+[dependencies]
