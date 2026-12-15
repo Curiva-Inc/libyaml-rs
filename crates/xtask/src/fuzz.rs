@@ -22,9 +22,13 @@ pub fn fuzz(args: &[String]) -> Result<()> {
     let root = root();
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     // yaml-fuzz's default `oracle` feature re-checks round-trip failures against the original C (oracle/libyaml).
-    run(Command::new(&cargo)
-        .current_dir(&root)
-        .args(["build", "--profile", "fuzzcheck", "-p", "yaml-fuzz"]))?;
+    run(Command::new(&cargo).current_dir(&root).args([
+        "build",
+        "--profile",
+        "fuzzcheck",
+        "-p",
+        "yaml-fuzz",
+    ]))?;
     let target_dir = std::env::var_os("CARGO_TARGET_DIR")
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|| root.join("target"));
@@ -36,7 +40,13 @@ pub fn fuzz(args: &[String]) -> Result<()> {
     for t in TARGETS {
         for seed in SEEDS {
             let child = Command::new(&exe)
-                .args([t, "--iterations", &each.to_string(), "--seed", &seed.to_string()])
+                .args([
+                    t,
+                    "--iterations",
+                    &each.to_string(),
+                    "--seed",
+                    &seed.to_string(),
+                ])
                 .arg("--findings")
                 .arg(&findings)
                 .stdout(std::process::Stdio::piped())
@@ -55,10 +65,9 @@ pub fn fuzz(args: &[String]) -> Result<()> {
         for line in stdout.lines() {
             println!("{line}");
         }
-        for line in stderr
-            .lines()
-            .filter(|l| l.starts_with("PANIC") || l.starts_with("MISMATCH") || l.starts_with("HANG"))
-        {
+        for line in stderr.lines().filter(|l| {
+            l.starts_with("PANIC") || l.starts_with("MISMATCH") || l.starts_with("HANG")
+        }) {
             eprintln!("[{t} seed {seed}] {line}");
         }
         total += each;

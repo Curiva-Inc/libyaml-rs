@@ -273,8 +273,8 @@ pub fn check_events(events: &[Event], rng: &mut Rng) -> Outcome {
             }
         }
     }
-    let ok = expected.len() == actual.len()
-        && expected.iter().zip(&actual).all(|(x, y)| matches(x, y));
+    let ok =
+        expected.len() == actual.len() && expected.iter().zip(&actual).all(|(x, y)| matches(x, y));
     if ok {
         return Outcome {
             checked: true,
@@ -308,7 +308,9 @@ fn finish(msg: String, explained: bool) -> Outcome {
 
 #[cfg(feature = "oracle")]
 fn explained_events(cfg: &Cfg, events: &[Event], port_bytes: &[u8]) -> bool {
-    let c = c_output(cfg, |e| events.iter().all(|ev| e.emit(ev.clone()).is_ok()) && e.flush().is_ok());
+    let c = c_output(cfg, |e| {
+        events.iter().all(|ev| e.emit(ev.clone()).is_ok()) && e.flush().is_ok()
+    });
     c.as_deref() == Some(port_bytes)
 }
 
@@ -488,7 +490,10 @@ pub fn roundtrip_target(data: &[u8], rng: &mut Rng, stats: &mut Stats) -> Option
             break;
         }
     }
-    if events.last().is_some_and(|e| e.data == EventData::StreamEnd) {
+    if events
+        .last()
+        .is_some_and(|e| e.data == EventData::StreamEnd)
+    {
         let o = check_events(&events, rng);
         note(o, stats);
     }

@@ -139,7 +139,9 @@ fn load_documents_match_c() {
 #[test]
 fn short_reads_and_read_errors_match_c() {
     let mut inputs = yaml_args();
-    inputs.push(os("a: caf\u{e9} \u{1F600}\nb: [1, 2, {c: d}]\n".repeat(30).as_bytes()));
+    inputs.push(os("a: caf\u{e9} \u{1F600}\nb: [1, 2, {c: d}]\n"
+        .repeat(30)
+        .as_bytes()));
     let out = both("short_reads", &inputs);
     // Reader errors (bad UTF-8) surface when the bad bytes are reached, so streams differ only when error != 0.
     assert!(
@@ -153,7 +155,9 @@ fn short_reads_and_read_errors_match_c() {
 #[test]
 fn full_api_parse_load_modify_dump_matches_c() {
     let mut inputs = yaml_args();
-    inputs.push(os(b"- a\n- b\n---\nk: [b, c]\n...\n---\n&x \"caf\xc3\xa9 \xe2\x98\xba\": *x\n"));
+    inputs.push(os(
+        b"- a\n- b\n---\nk: [b, c]\n...\n---\n&x \"caf\xc3\xa9 \xe2\x98\xba\": *x\n",
+    ));
     inputs.push(os(
         b"%TAG !e! tag:example.com,2000:\n--- !e!map\nlong: some long text that wraps when the width is small, ok\nb: |\n  lit\n",
     ));
