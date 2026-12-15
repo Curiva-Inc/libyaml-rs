@@ -16,7 +16,7 @@ impl std::io::Write for Counter {
 
 #[test]
 fn million_deep_document_does_not_crash() {
-    let depth = 1_000_000;
+    let depth: i32 = 1_000_000;
     let mut doc = Document::new(None, &[], true, true);
     let mut prev = 0;
     for i in 0..depth {
@@ -35,7 +35,7 @@ fn million_deep_document_does_not_crash() {
     e.dump(doc).unwrap();
     e.close().unwrap();
     // every level writes "- " on one line: 2 bytes per level plus the leaf and the newline
-    assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 2 * depth + "leaf\n".len());
+    assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 2 * depth as usize + "leaf\n".len());
 }
 
 #[test]
@@ -55,7 +55,7 @@ fn million_deep_events_do_not_crash() {
     }
     e.emit(Event::document_end(true)).unwrap();
     e.emit(Event::stream_end()).unwrap();
-    assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 2 * depth + "leaf\n".len());
+    assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 2 * depth as usize + "leaf\n".len());
 }
 
 #[test]
