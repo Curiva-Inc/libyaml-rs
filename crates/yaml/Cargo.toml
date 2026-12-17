@@ -1,9 +1,19 @@
 [package]
-name = "yaml"
+# The package is `curiva-libyaml` on crates.io (the name `yaml` belongs to another crate there); the library is
+# `yaml`, so code says `use yaml::...` and the workspace crates depend on it with `package = "curiva-libyaml"`.
+name = "curiva-libyaml"
+readme = "../../README.md"
+keywords = ["yaml", "libyaml", "parser", "emitter"]
+categories = ["parser-implementations", "encoding"]
+# The tests left out compare with the original C libyaml and need its sources (`cargo xtask fetch-oracle`).
+exclude = ["tests/emitter_*", "tests/scanner_*"]
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
 description = "Rust port of libyaml 0.2.5: YAML 1.1 reader, scanner, parser, emitter, loader and dumper."
+
+[lib]
+name = "yaml"
 
 [dependencies]

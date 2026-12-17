@@ -12,7 +12,7 @@ name = "yaml_tools"
 path = "src/lib.rs"
 
 [dependencies]
-yaml = { path = "../yaml" }
+yaml = { path = "../yaml", package = "curiva-libyaml" }
 
 [[bin]]
 name = "run-scanner"

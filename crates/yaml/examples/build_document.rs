@@ -1,7 +1,7 @@
 //! Build a document tree in memory, write it with the dumper, and load the text back.
 //!
 //! ```text
-//! cargo run -p yaml --example build_document
+//! cargo run -p curiva-libyaml --example build_document
 //! ```
 //!
 //! Takes no arguments. Nodes are added to a `Document` and connected by their 1-based indices; a node that is

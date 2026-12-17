@@ -1,7 +1,7 @@
 //! Report errors: what kind, what went wrong, and where, with the offending line shown.
 //!
 //! ```text
-//! cargo run -p yaml --example error_report [file.yaml]
+//! cargo run -p curiva-libyaml --example error_report [file.yaml]
 //! ```
 //!
 //! Without a file a few broken inputs are tried in turn. With a file, the file is checked and the exit status is
