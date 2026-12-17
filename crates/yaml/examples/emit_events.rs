@@ -1,7 +1,7 @@
 //! Write YAML by sending events to the emitter.
 //!
 //! ```text
-//! cargo run -p curiva-libyaml --example emit_events [output.yaml]
+//! cargo run -p rs-libyaml --example emit_events [output.yaml]
 //! ```
 //!
 //! Without a path the text goes to standard output. The events describe this document:

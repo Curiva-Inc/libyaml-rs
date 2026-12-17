@@ -11,5 +11,5 @@ name = "yaml_rs"
 crate-type = ["cdylib", "staticlib", "rlib"]
 
 [dependencies]
-yaml = { path = "../yaml", package = "curiva-libyaml" }
+yaml = { path = "../yaml", package = "rs-libyaml" }
 libc = "0.2"

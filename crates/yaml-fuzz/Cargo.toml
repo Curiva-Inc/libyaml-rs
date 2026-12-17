@@ -8,7 +8,7 @@ description = "Std-loop fuzz harnesses for the yaml crate (parser, loader, emitt
 publish = false
 
 [dependencies]
-yaml = { path = "../yaml", package = "curiva-libyaml" }
+yaml = { path = "../yaml", package = "rs-libyaml" }
 # Test oracle only: with the `oracle` feature a round trip that fails is re-run through the original C library, and a
 # failure that the C reproduces byte for byte is classified as libyaml's own behaviour instead of a port bug.
 yaml-oracle = { path = "../yaml-oracle", optional = true }

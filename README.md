@@ -17,10 +17,10 @@ back. It does not map YAML onto Rust types, and it does not decide that `42` is 
 
 ```toml
 [dependencies]
-curiva-libyaml = "0.1"
+rs-libyaml = "0.1"
 ```
 
-The package is `curiva-libyaml`; the library inside it is named `yaml`, so code says `use yaml::...`.
+The package is `rs-libyaml`; the library inside it is named `yaml`, so code says `use yaml::...`.
 
 ## Quick start
 
@@ -58,9 +58,9 @@ fn main() -> Result<(), yaml::Error> {
 The examples are in `crates/yaml/examples`. Each runs with no arguments; all but `build_document` also take a file:
 
 ```
-cargo run -p curiva-libyaml --example parse_events
-cargo run -p curiva-libyaml --example reformat -- --canonical --indent 4 file.yaml
-cargo doc -p curiva-libyaml --no-deps --open     # API documentation
+cargo run -p rs-libyaml --example parse_events
+cargo run -p rs-libyaml --example reformat -- --canonical --indent 4 file.yaml
+cargo doc -p rs-libyaml --no-deps --open     # API documentation
 ```
 
 Malformed input is returned as an `Err(yaml::Error)`, not as a panic. Input may be UTF-8 or UTF-16 (detected from
@@ -95,8 +95,8 @@ To use the port from C, link `crates/yaml-capi` in place of libyaml: see [docs/s
 ## Tests
 
 ```
-cargo test --release -p curiva-libyaml --test api_roundtrip    # public API tests; nothing to download
-cargo test --release -p curiva-libyaml --doc                   # the examples in the documentation
+cargo test --release -p rs-libyaml --test api_roundtrip    # public API tests; nothing to download
+cargo test --release -p rs-libyaml --doc                   # the examples in the documentation
 ```
 
 Every other test compares with the original C library and needs its source, a C compiler and `git`:

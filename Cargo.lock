@@ -13,10 +13,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "curiva-libyaml"
-version = "0.1.0"
-
-[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -27,6 +23,10 @@ name = "libc"
 version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
+
+[[package]]
+name = "rs-libyaml"
+version = "0.1.0"
 
 [[package]]
 name = "shlex"
@@ -42,15 +42,15 @@ version = "0.1.0"
 name = "yaml-capi"
 version = "0.1.0"
 dependencies = [
- "curiva-libyaml",
  "libc",
+ "rs-libyaml",
 ]
 
 [[package]]
 name = "yaml-difftest"
 version = "0.1.0"
 dependencies = [
- "curiva-libyaml",
+ "rs-libyaml",
  "yaml-oracle",
 ]
 
@@ -58,7 +58,7 @@ dependencies = [
 name = "yaml-fuzz"
 version = "0.1.0"
 dependencies = [
- "curiva-libyaml",
+ "rs-libyaml",
  "yaml-oracle",
 ]
 
@@ -67,12 +67,12 @@ name = "yaml-oracle"
 version = "0.1.0"
 dependencies = [
  "cc",
- "curiva-libyaml",
+ "rs-libyaml",
 ]
 
 [[package]]
 name = "yaml-tools"
 version = "0.1.0"
 dependencies = [
- "curiva-libyaml",
+ "rs-libyaml",
 ]
