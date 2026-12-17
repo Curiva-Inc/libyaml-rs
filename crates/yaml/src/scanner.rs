@@ -313,8 +313,25 @@ impl Parser {
     // Public API.
     // ---------------------------------------------------------------------------------------------------------
 
+    /// Reads the next token: the lowest layer, useful for syntax highlighting and the like. Tags are not resolved
+    /// and nothing is checked beyond the lexical rules.
+    ///
     /// C: `yaml_parser_scan`. Returns a token whose data is `TokenData::None` once the stream has ended or after
-    /// an error (as the C function returns 1 with `YAML_NO_TOKEN`).
+    /// an error (as the C function returns 1 with `YAML_NO_TOKEN`). Do not mix with [`Parser::parse`] or
+    /// [`Parser::load`] on the same parser.
+    ///
+    /// ```
+    /// use yaml::{Parser, TokenData};
+    ///
+    /// let mut parser = Parser::new();
+    /// parser.set_input_string(b"[a]");
+    /// let mut count = 0;
+    /// while parser.scan()?.data != TokenData::None {
+    ///     count += 1;
+    /// }
+    /// assert_eq!(count, 5); // STREAM-START [ a ] STREAM-END
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     // C: src/scanner.c:742
     pub fn scan(&mut self) -> Result<Token, Error> {
         // No tokens after STREAM-END or error.

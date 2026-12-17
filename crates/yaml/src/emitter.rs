@@ -69,7 +69,35 @@ struct ScalarData {
     style: ScalarStyle,
 }
 
-/// The emitter, like `yaml_emitter_t`.
+/// The emitter, like `yaml_emitter_t`: turns events or documents into YAML text.
+///
+/// Create one with [`Emitter::new`], choose the output once ([`Emitter::set_output_string`] or
+/// [`Emitter::set_output`]), set any layout options, then either send events with [`Emitter::emit`] or documents
+/// with [`Emitter::dump`] (followed by [`Emitter::close`]).
+///
+/// ```
+/// use yaml::{Emitter, Parser, EventData};
+///
+/// // Reformat: parse events and emit them with another layout.
+/// let mut parser = Parser::new();
+/// parser.set_input_string(b"{a: [1, 2], b: x}");
+/// let mut emitter = Emitter::new();
+/// emitter.set_output_string(usize::MAX);
+/// emitter.set_canonical(true);
+/// loop {
+///     let event = parser.parse()?;
+///     if event.data == EventData::None {
+///         break;
+///     }
+///     emitter.emit(event)?;
+/// }
+/// let text = String::from_utf8_lossy(emitter.output_string());
+/// assert!(text.starts_with("---\n{\n  ? ! \"a\"\n  : [\n"));
+/// # Ok::<(), yaml::Error>(())
+/// ```
+///
+/// A failed call returns the [`Error`] (kind and problem; an emitter has no marks) and leaves it in
+/// [`Emitter::error`].
 pub struct Emitter {
     pub(crate) err: Error,
 
@@ -220,7 +248,8 @@ fn is_alpha_str(s: &[u8]) -> bool {
 }
 
 impl Emitter {
-    /// C: `yaml_emitter_initialize`.
+    /// An emitter with no output yet and the default layout: indent 2, width 80, non-ASCII characters escaped,
+    /// `\n` line breaks. C: `yaml_emitter_initialize`.
     pub fn new() -> Emitter {
         Emitter {
             err: Error::default(),
@@ -258,6 +287,8 @@ impl Emitter {
         }
     }
 
+    /// Collects the output in memory; pass `usize::MAX` for no size limit.
+    ///
     /// C: `yaml_emitter_set_output_string`, with the buffer owned by the emitter: at most `limit` bytes are
     /// accepted; a write that does not fit copies what fits and fails with the writer error `"write error"`
     /// (see `yaml_string_write_handler`). Read the bytes with [`Emitter::output_string`].
@@ -270,8 +301,9 @@ impl Emitter {
         self.out.clear();
     }
 
-    /// C: `yaml_emitter_set_output_file` / `yaml_emitter_set_output`: any writer. A failed write is the C handler
-    /// returning 0 (`"write error"`).
+    /// Writes to any [`Write`], for example a `File` or `stdout()`, in chunks of up to [`OUTPUT_BUFFER_SIZE`]
+    /// bytes. C: `yaml_emitter_set_output_file` / `yaml_emitter_set_output`. A failed write is the C handler
+    /// returning 0 (a writer [`Error`] with the problem `"write error"`).
     pub fn set_output<W: Write + 'static>(&mut self, writer: W) {
         debug_assert!(
             matches!(self.output, Output::None),
@@ -285,6 +317,8 @@ impl Emitter {
         &self.out
     }
 
+    /// Chooses UTF-8 (no byte order mark) or UTF-16LE/BE (with one). When this is not called the encoding of the
+    /// STREAM-START event is used, and UTF-8 if that is [`Encoding::Any`]. Call it at most once.
     /// C: `yaml_emitter_set_encoding`.
     pub fn set_encoding(&mut self, encoding: Encoding) {
         debug_assert!(
@@ -294,27 +328,32 @@ impl Emitter {
         self.encoding = encoding;
     }
 
-    /// C: `yaml_emitter_set_canonical`.
+    /// Canonical form: every node on its own line, flow collections, double-quoted scalars, explicit tags and
+    /// document markers. C: `yaml_emitter_set_canonical`.
     pub fn set_canonical(&mut self, canonical: bool) {
         self.canonical = canonical;
     }
 
-    /// C: `yaml_emitter_set_indent`.
+    /// Indentation step, 2 to 9; any other value means 2. C: `yaml_emitter_set_indent`.
     pub fn set_indent(&mut self, indent: i32) {
         self.best_indent = if 1 < indent && indent < 10 { indent } else { 2 };
     }
 
+    /// Preferred line width (default 80): longer scalars and flow collections are broken at spaces where the
+    /// style allows it. A negative value means no limit; a value of at most twice the indent means 80.
     /// C: `yaml_emitter_set_width`.
     pub fn set_width(&mut self, width: i32) {
         self.best_width = if width >= 0 { width } else { -1 };
     }
 
+    /// `true` writes printable non-ASCII characters as they are; `false` (the default) writes them as `\x`, `\u`
+    /// and `\U` escapes in double-quoted scalars. Characters above U+FFFF are always escaped.
     /// C: `yaml_emitter_set_unicode`.
     pub fn set_unicode(&mut self, unicode: bool) {
         self.unicode = unicode;
     }
 
-    /// C: `yaml_emitter_set_break`.
+    /// Line break to write: `\n` ([`Break::Ln`], the default), `\r` or `\r\n`. C: `yaml_emitter_set_break`.
     pub fn set_break(&mut self, line_break: Break) {
         self.line_break = line_break;
     }
@@ -324,7 +363,34 @@ impl Emitter {
         &self.err
     }
 
-    /// C: `yaml_emitter_emit`.
+    /// Sends one event. The order must be that of [`Parser::parse`](crate::Parser::parse): STREAM-START, then
+    /// documents, then STREAM-END; an event out of place is an emitter error such as `"expected DOCUMENT-START or
+    /// STREAM-END"`. Build events with the [`Event`] constructors or pass on events from a parser.
+    ///
+    /// The emitter keeps a few events back to choose the layout, so output appears with a delay; STREAM-END
+    /// flushes everything. C: `yaml_emitter_emit`.
+    ///
+    /// ```
+    /// use yaml::{Emitter, Encoding, Event, ScalarStyle, SequenceStyle};
+    ///
+    /// let item = |text| Event::scalar(None, None, text, true, true, ScalarStyle::Any);
+    /// let mut emitter = Emitter::new();
+    /// emitter.set_output_string(usize::MAX);
+    /// for event in [
+    ///     Event::stream_start(Encoding::Utf8),
+    ///     Event::document_start(None, &[], true),
+    ///     Event::sequence_start(None, None, true, SequenceStyle::Block),
+    ///     item("one"),
+    ///     item("two"),
+    ///     Event::sequence_end(),
+    ///     Event::document_end(true),
+    ///     Event::stream_end(),
+    /// ] {
+    ///     emitter.emit(event)?;
+    /// }
+    /// assert_eq!(emitter.output_string(), b"- one\n- two\n");
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     pub fn emit(&mut self, event: Event) -> Result<(), Error> {
         self.emit_event(event).map_err(|_| self.err.clone())
     }

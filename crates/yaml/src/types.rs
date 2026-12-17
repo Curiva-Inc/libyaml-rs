@@ -21,7 +21,7 @@ pub struct TagDirective {
     pub prefix: Vec<u8>,
 }
 
-/// C: `yaml_encoding_t`.
+/// A stream encoding; `Any` means "detect" on input and "UTF-8" on output. C: `yaml_encoding_t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Encoding {
     #[default]
@@ -41,7 +41,10 @@ pub enum Break {
     CrLn = 3,
 }
 
-/// C: `yaml_error_type_t`.
+/// Which layer reported an [`Error`]: the reader (decoding), the scanner (tokens), the parser (grammar), the
+/// composer (aliases and anchors in [`Parser::load`](crate::Parser::load)), the writer (output) or the emitter
+/// (event order and values). `Memory` comes without a problem string and only when a size limit of the C library is exceeded (allocation
+/// failure is not reported, see `docs/deviations.md`). C: `yaml_error_type_t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ErrorType {
     #[default]
@@ -55,7 +58,8 @@ pub enum ErrorType {
     Emitter = 7,
 }
 
-/// C: `yaml_mark_t`.
+/// A position in the input: `index` and `column` count characters (not bytes), and `index`, `line` and `column`
+/// all start at 0. C: `yaml_mark_t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Mark {
     pub index: usize,
@@ -63,7 +67,8 @@ pub struct Mark {
     pub column: usize,
 }
 
-/// C: `yaml_scalar_style_t`.
+/// How a scalar is written: `plain`, `'single'`, `"double"`, `|` literal or `>` folded. `Any` lets the emitter
+/// choose. C: `yaml_scalar_style_t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ScalarStyle {
     #[default]
@@ -75,7 +80,7 @@ pub enum ScalarStyle {
     Folded = 5,
 }
 
-/// C: `yaml_sequence_style_t`.
+/// Block (`- a`) or flow (`[a]`); `Any` lets the emitter choose. C: `yaml_sequence_style_t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum SequenceStyle {
     #[default]
@@ -84,7 +89,7 @@ pub enum SequenceStyle {
     Flow = 2,
 }
 
-/// C: `yaml_mapping_style_t`.
+/// Block (`a: b`) or flow (`{a: b}`); `Any` lets the emitter choose. C: `yaml_mapping_style_t`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum MappingStyle {
     #[default]
@@ -139,6 +144,7 @@ pub enum TokenData {
     },
 }
 
+/// A token from [`Parser::scan`](crate::Parser::scan), with the marks where it starts and ends.
 /// C: `yaml_token_t`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Token {
@@ -193,7 +199,9 @@ pub enum EventData {
     MappingEnd,
 }
 
-/// C: `yaml_event_t`.
+/// An event: what [`Parser::parse`](crate::Parser::parse) returns and [`Emitter::emit`](crate::Emitter::emit)
+/// takes. The marks are set by the parser and ignored by the emitter; build events for the emitter with the
+/// constructors ([`Event::scalar`], [`Event::mapping_start`], ...). C: `yaml_event_t`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Event {
     pub data: EventData,
@@ -241,7 +249,8 @@ pub enum NodeData {
     },
 }
 
-/// C: `yaml_node_t`.
+/// One node of a [`Document`]. The tag is always present: the loader fills in the default tag for untagged
+/// nodes. C: `yaml_node_t`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node {
     /// A byte string, like event tags (see [`TagDirective`]).
@@ -251,6 +260,10 @@ pub struct Node {
     pub end_mark: Mark,
 }
 
+/// A document as a flat list of nodes: what [`Parser::load`](crate::Parser::load) returns and
+/// [`Emitter::dump`](crate::Emitter::dump) takes. Sequences and mappings hold the indices of their children, so a
+/// node can be used in several places (that is how aliases are represented).
+///
 /// C: `yaml_document_t`. `nodes[0]` is the root node; node indices are 1-based (`nodes[i - 1]`).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Document {
@@ -263,6 +276,13 @@ pub struct Document {
     pub end_mark: Mark,
 }
 
+/// What went wrong and where. Returned as the `Err` of every failing call.
+///
+/// `problem` is the message and `problem_mark` its position (line and column from 0); `context` and `context_mark`,
+/// when present, name the construct being read and where it began. Reader errors have no marks: they set
+/// `problem_offset` (a byte offset) and `problem_value` (the offending byte or code point, or -1). `Display` prints
+/// the kind and the problem only.
+///
 /// The error state of a parser or emitter: C `error`, `problem`, `problem_offset`, `problem_value`, `problem_mark`,
 /// `context`, `context_mark`. An emitter only sets `kind` and `problem`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

@@ -143,7 +143,8 @@ impl Emitter {
         }
     }
 
-    /// C: `yaml_emitter_flush`.
+    /// Writes out what is buffered. STREAM-END and [`Emitter::close`] do this themselves; call it to push a
+    /// partial stream to the output. C: `yaml_emitter_flush`.
     pub fn flush(&mut self) -> Result<(), Error> {
         self.flush_buffer().map_err(|_| self.err.clone())
     }
