@@ -1,155 +1,126 @@
 # libyaml-rs
 
-A Rust port of [libyaml](https://github.com/yaml/libyaml) 0.2.5 (tag `0.2.5`, commit
-`2c891fc7a770e8ba2fec34fc6b545c672beb37e6`, MIT licence, see `LICENSE.libyaml`). The aim is *behavioural equality*
-with the C library: the same token stream, event stream (with marks), document tree, emitted bytes, and the same
-error kind, `problem` string, `context` string and marks for every input. The method is differential testing against
-the original C code, which is compiled into the test binaries (never shipped).
+A Rust port of [libyaml](https://github.com/yaml/libyaml) 0.2.5, the C library for reading and writing YAML 1.1:
+scanner, parser, document loader, emitter and dumper, plus a C ABI and ports of libyaml's test programs.
 
-Conventions for contributors are in [`PORTING.md`](PORTING.md). Known differences from the C are in
-[`docs/deviations.md`](docs/deviations.md).
+- **No dependencies, no `unsafe`.** The library crate uses only the Rust standard library and is
+  `#![forbid(unsafe_code)]`. No C is compiled in a normal build.
+- **Same behaviour as the C library.** The aim is the same tokens, events, positions, document trees, emitted
+  bytes and error messages as libyaml, checked by running both on the same inputs. See [Status](#status).
+- **Same API as the C library.** `yaml_parser_parse` is `Parser::parse`, `yaml_emitter_emit` is `Emitter::emit`,
+  and so on.
 
-## What is Rust and what is not
+Like libyaml, this is a YAML *processor*: it gives you tokens, events or a tree of string nodes and writes them
+back. It does not map YAML onto Rust types, and it does not decide that `42` is an integer.
 
-| Part | Language | Notes |
-| --- | --- | --- |
-| `crates/yaml` | Rust, `#![forbid(unsafe_code)]`, no dependencies | The port: reader, scanner, parser, loader, emitter, writer, dumper. This is the library. |
-| `crates/yaml-capi` | Rust with `unsafe`, depends on `libc` | The C ABI (`libyaml_rs.a` / `libyaml_rs.so`) that exports every function of `yaml.h`; the header in `crates/yaml-capi/include/yaml.h` is the unmodified original. It uses `libc` for `malloc`/`free` and `FILE *` I/O. It is the only crate that depends on `libc`. |
-| `crates/yaml-tools` | Rust, `forbid(unsafe_code)`, std only | Ports of the programs in libyaml's `tests/` directory (`run-scanner`, `run-parser`, ..., `test-reader`, `test-version`). |
-| `crates/yaml-fuzz` | Rust, std only | Seeded fuzz loops (no fuzzing engine). |
-| `crates/xtask` | Rust, std only | All scripting (`cargo xtask ...`); no shell scripts. |
-| `crates/yaml-oracle` | **C** (original libyaml 0.2.5, symbols renamed `c_yaml_*`) built by `cc`, plus Rust FFI wrappers | Test oracle. Not part of the port; needs `oracle/libyaml` (see below). Compiled with `-DNDEBUG`. |
-| `crates/yaml-difftest` | Rust, uses the oracle | Differential comparisons and corpus generators. |
-| `oracle/libyaml` | C, git-ignored, read-only | The original source, fetched by `cargo xtask fetch-oracle`. |
-| `third_party/yaml-test-suite` | data, git-ignored | The yaml-test-suite `data` branch, fetched by `cargo xtask fetch-testsuite`. Used as a corpus. |
+## Install
 
-Nothing in the shipped libraries (`yaml`, `yaml-capi`) links the original C code. The C appears only in
-`yaml-oracle` (tests) and in tests that compile the original sources next to the Rust library.
+The crate is named `yaml` and is not on crates.io; depend on the repository:
 
-Module paths of `crates/yaml/src` mirror the C tree (`api.rs` = `api.c`, `reader.rs`, `scanner.rs`, `parser.rs`,
-`loader.rs`, `emitter.rs`, `writer.rs`, `dumper.rs`; `types.rs` = the types of `yaml.h`). Functions keep their C order
-and carry a `// C: file:line` pointer.
+```toml
+[dependencies]
+yaml = { git = "https://github.com/Curiva-Inc/libyaml-rs" }
+```
 
-## Using the library
+## Quick start
 
 ```rust
-use yaml::{EventData, Parser};
+use yaml::{Emitter, Parser};
 
-let mut parser = Parser::new();
-parser.set_input_string(b"- a\n- b\n");
-loop {
-    let event = parser.parse().unwrap();
-    if event.data == EventData::None { break; }
-    println!("{:?}", event.data);
+fn main() -> Result<(), yaml::Error> {
+    // Load a document tree (or read events one by one with `parser.parse()`).
+    let mut parser = Parser::new();
+    parser.set_input_string(b"name: demo\nports: [80, 443]\n");
+    let document = parser.load()?.expect("one document");
+    println!("{} nodes", document.nodes.len());
+
+    // Write it back.
+    let mut emitter = Emitter::new();
+    emitter.set_output_string(usize::MAX);
+    emitter.dump(document)?;
+    emitter.close()?;
+    print!("{}", String::from_utf8_lossy(emitter.output_string()));
+    Ok(())
 }
 ```
 
-From C: build `crates/yaml-capi` (`cargo build --release -p yaml-capi`), include
-`crates/yaml-capi/include/yaml.h`, and link `target/release/libyaml_rs.a` (or `.so`) in place of libyaml. Static
-linking needs `-lgcc_s -lutil -lrt -lpthread -lm -ldl -lc`.
+## What to use for what
 
-## Running things
+| Task | Start at | Example |
+|---|---|---|
+| Read tokens or events, with positions | `Parser::scan`, `Parser::parse` | `parse_events` |
+| Load documents as node trees (aliases resolved) | `Parser::load`, `Document`, `Node` | `load_document` |
+| Write YAML from events | `Event::scalar` and the other constructors, `Emitter::emit` | `emit_events` |
+| Build a tree and write it | `Document::add_scalar`, `add_sequence`, `add_mapping`, `Emitter::dump` | `build_document` |
+| Reformat: indent, width, canonical, flow style | `Emitter::set_indent`, `set_width`, `set_canonical`, ... | `reformat` |
+| Report errors with line and column | `yaml::Error`: `kind`, `problem`, `problem_mark`, `context` | `error_report` |
 
-All commands from the repository root. The host is expected to be Linux with a C compiler (`cc`), `git` and `nm`.
+The examples are in `crates/yaml/examples`. Each runs with no arguments; all but `build_document` also take a file:
 
 ```
-cargo xtask fetch-oracle        # original C libyaml 0.2.5 -> oracle/libyaml (verified against the pinned commit)
-cargo xtask fetch-testsuite     # yaml-test-suite data branch -> third_party/yaml-test-suite
-cargo test --workspace          # unit, integration and differential tests (needs oracle/libyaml; the tests that
-                                #   use the yaml-test-suite fail with a message when it is missing)
-cargo test -p yaml-difftest --release   # Rust vs original C: tokens, events, load, reader, emit, dump over the corpus
-                                #   and 20000 fixed-seed mutants (about 40 s)
-cargo test -p yaml-capi         # struct layouts, exported symbols, C programs against the Rust library and the C
-cargo xtask build-c             # original C library + its tests/*.c programs -> target/c-ref
-cargo xtask build-capi-tests    # the same C programs linked unchanged against yaml-capi -> target/c-rs
-cargo xtask upstream-tests      # libyaml's test programs three ways (C, C on yaml-capi, Rust ports) [--quick]
-cargo xtask fuzz [N]            # fuzz loops, N iterations per target (default 100000), fixed seeds
-cargo clippy --workspace --all-targets -- -D warnings
-cargo fmt --all --check
+cargo run -p yaml --example parse_events
+cargo run -p yaml --example reformat -- --canonical --indent 4 file.yaml
+cargo doc -p yaml --no-deps --open     # API documentation
 ```
 
-### Fuzzing
+Malformed input is returned as an `Err(yaml::Error)`, not as a panic. Input may be UTF-8 or UTF-16 (detected from
+the byte order mark); output is UTF-8 or, on request, UTF-16.
 
-`cargo xtask fuzz N` builds `yaml-fuzz` with the `fuzzcheck` profile (release optimisation plus integer-overflow checks
-and debug assertions, so an overflow that C wraps silently and the port is meant to wrap with `wrapping_*` becomes a
-panic) and runs three targets over four fixed seeds each, in parallel:
+## Command-line tools
 
-* `parser`: scanner, parser, loader and the reader on mutated inputs (yaml-test-suite `in.yaml` files plus built-in
-  seeds; byte flips, splices, repeats, long scalars, re-encoding), with chunked and failing input handlers. Checks
-  termination, balanced collection events and valid node indices.
-* `emitter`: events parsed from the inputs, random (partly invalid) event streams and random documents (shared nodes,
-  cycles), with random emitter options and output sinks (full string buffers, failing writers).
-* `roundtrip`: events -> emit -> reparse and document -> dump -> reload must give the same structure, anchors,
-  aliases, values and explicit tags (styles, implicit flags and encodings may change). libyaml itself does not
-  round-trip every stream; a failure that the original C library reproduces byte for byte is counted separately
-  ("identical to the C library") and is not a port bug. Any other failure is reported as a mismatch.
+`crates/yaml-tools` has ports of the programs in libyaml's `tests/` directory, with the same output as the C ones:
 
-Last full run (`cargo xtask fuzz 700000`, 2026-12-15, `fuzzcheck` profile): 2,100,000 iterations (700,000 per target,
-four seeds each), 0 panics, 0 hangs, 0 round-trip mismatches; 1,259,974 round trips compared, 2,840 of them fail the
-same way in the original C library (byte-identical output). Wall time 4m55s on a heavily loaded 20-core host.
+```
+cargo run --release -p yaml-tools --bin run-parser-test-suite -- file.yaml    # events, yaml-test-suite notation
+cargo run --release -p yaml-tools --bin example-reformatter -- --canonical < file.yaml
+cargo run --release -p yaml-tools --bin example-deconstructor < file.yaml     # the events as a YAML document
+```
 
-Every iteration has a watchdog (a hang aborts the run and saves the input), a panic is caught and saved. Any panic, hang
-or mismatch makes the command exit non-zero. Findings go to `target/fuzz-findings/`. A single target can be run with
-`cargo run --profile fuzzcheck -p yaml-fuzz -- roundtrip --iterations 100000 --seed 1`.
+Also there: `run-scanner`, `run-parser`, `run-loader`, `run-emitter`, `run-dumper`, `run-emitter-test-suite`,
+`example-reformatter-alt`, `example-deconstructor-alt`, `test-version`, `test-reader`.
+To use the port from C, link `crates/yaml-capi` in place of libyaml: see [docs/status.md](docs/status.md).
 
-## The equality guarantee and what actually backs it
+## Repository layout
 
-The claim is *tested equality*, not proof. What is compared against the original C library, and how:
+| Crate | What it is |
+|---|---|
+| `crates/yaml` | The library: reader, scanner, parser, loader, emitter, writer, dumper |
+| `crates/yaml-capi` | C ABI library `libyaml_rs` exporting every function of `yaml.h` (the only crate with `unsafe` and `libc`) |
+| `crates/yaml-tools` | Ports of libyaml's test and example programs |
+| `crates/yaml-oracle` | The original C library built for tests only, symbols renamed `c_yaml_*` |
+| `crates/yaml-difftest` | Tests that run the port and the C library on the same inputs and compare |
+| `crates/yaml-fuzz` | Seeded fuzz loops |
+| `crates/xtask` | Scripting: `cargo xtask ...` |
 
-* **Scanner, parser, loader**: token streams, event streams, document trees, error kind / problem / context / marks,
-  and the behaviour of further calls after an error or the end of the stream, over the yaml-test-suite inputs and
-  seeded mutations (`crates/yaml/tests/scanner_diff.rs`, `crates/yaml-difftest`).
-* **Emitter, writer, dumper**: emitted bytes, per-event results and error state over event streams derived from the
-  test suite crossed with an emitter option grid, plus hand-written and generated streams
-  (`crates/yaml/tests/emitter_*.rs`, `crates/yaml-difftest`).
-* **C ABI**: struct layouts against the C compiler, every `YAML_DECLARE` function (and the exported internals) present
-  in the static and the shared library, and C programs compiled unchanged against `yaml.h` and run against both the
-  port and the original C source with byte-identical output (`crates/yaml-capi/tests`): events and errors on 40+
-  inputs, token scanning, document loading, the document-building API, emitting with options, custom read handlers
-  that return one byte per call or fail after N bytes, custom write handlers, `FILE *` input and output, and
-  parse -> load -> modify -> dump with four emitter configurations.
-* **Upstream tests**: the programs of libyaml's `tests/` directory built three ways (C; the same C programs linked to
-  `yaml-capi`; the Rust ports in `yaml-tools`), compared over upstream's own test list, the yaml-test-suite and a
-  generated corpus (`cargo xtask upstream-tests`).
+## Tests
 
-Last full runs (2026-12-15): `cargo test -p yaml-difftest --release` 0 mismatches in every stage, including
-20,000 fixed-seed mutants each through the whole-input token/event/load comparison, the chunked/failing-reader
-comparison and the reader comparison, plus 20,000 mutated event streams and 20,000 mutated documents through
-emit/dump. `cargo xtask upstream-tests`: 94,207 program runs x 3 implementations, 94,207 identical, 0 different
-(233 where the C reference itself aborts and the other two abort the same way). The yaml-test-suite cases that fail
-in the "latest" snapshot fail identically in C, C-on-capi and Rust.
+```
+cargo test --release -p yaml --test api_roundtrip    # public API tests; nothing to download
+cargo test --release -p yaml --doc                   # the examples in the documentation
+```
 
-Coverage limits, stated plainly:
+Every other test compares with the original C library and needs its source, a C compiler and `git`:
 
-* The inputs are the yaml-test-suite, the C repository's own inputs, hand-written edge cases and seeded mutations of
-  them. Equality outside that set is expected, not demonstrated. Rerun with other seeds to widen it
-  (`YAML_DIFFTEST_SEED`, `YAML_DIFFTEST_MUTANTS`, `YAML_DIFFTEST_EMIT_CASES`; see `crates/yaml-difftest/src/lib.rs`).
-* The oracle is compiled with `-DNDEBUG`, so inputs on which the real C library asserts (API misuse) are not
-  comparable. Where the C asserts the port returns failure or does nothing.
-* The fuzz loops check "no panic, no hang, no overflow, round trips hold or match the C"; they do not compare every
-  output with the C (that is the differential tests' job).
-* Behaviour that depends on process memory (allocation failure, stack exhaustion, uninitialised reads) is not
-  reproduced; see below.
+```
+cargo xtask fetch-oracle        # libyaml 0.2.5 at the pinned commit -> oracle/libyaml
+cargo xtask fetch-testsuite     # yaml-test-suite -> third_party/yaml-test-suite
+cargo test --workspace
+```
 
-## Known gaps and deviations
+## Status
 
-The complete list is in [`docs/deviations.md`](docs/deviations.md). In short:
+- All of libyaml 0.2.5 is ported: reader (UTF-8, UTF-16), scanner, parser, loader, emitter, writer, dumper and
+  the public API of `yaml.h`.
+- Equality with the C library is tested, not proved. The comparison runs (yaml-test-suite, libyaml's own tests,
+  seeded mutations, fuzz loops) were done on aarch64 Linux; counts per area and what was **not** checked are in
+  [docs/status.md](docs/status.md).
+- On macOS (Apple silicon) the API tests, the documentation tests, the examples and the tools shown above were
+  run and pass. The comparison tests were not run there, so treat macOS as unverified against the C library.
+- Known differences from the C library (no allocation-failure paths, strings must be valid UTF-8, C assertions
+  become error returns) are listed in [docs/deviations.md](docs/deviations.md).
 
-* Memory-limit and allocation-failure paths are not reproduced: Rust aborts on out-of-memory, so `YAML_MEMORY_ERROR`
-  from the C is unreachable. The C API's `yaml_malloc` family still exists in `yaml-capi`, backed by `libc`.
-* Nesting depth: libyaml 0.2.5 has no depth limit in the scanner, parser or loader and neither does the port (they
-  use explicit stacks, no recursion; flow nesting is quadratic in time in both). The C dumper recurses once per level and overflows the C stack on very deep
-  documents; the port's dumper is iterative and emits the same events, so it succeeds where the C would crash.
-* Strings are Rust `String`s for anchors, scalar values and tag-directive handles, so the C's
-  `yaml_check_utf8`-accepted but non-UTF-8 strings (encoded surrogates, code points above U+10FFFF) are refused by the
-  constructors and the emitter. Tags and tag prefixes are byte strings and keep the C check.
-* Inputs on which the C loops forever or reads past a buffer (non-lead bytes in emitter strings, buffers too small for
-  decoded characters) are handled instead; see the `DEVIATION` comments.
-* A panic inside the port is caught at the C boundary in `yaml-capi` and reported as `YAML_MEMORY_ERROR` with problem
-  `"internal error: panic"`. No panic has been found by the fuzz loops, so this path is a safety net.
-* C `assert`s become `debug_assert!` in `yaml` and failure/no-op returns in `yaml-capi`.
-* `yaml-capi`: `yaml_emitter_emit` consumes the event's strings (the C leaves the struct as it was); `yaml_parser_fetch_more_tokens`
-  only reports whether the parser is error-free because the token queue is private to the Rust scanner.
+More detail: [docs/status.md](docs/status.md) (full record and every test command),
+[PORTING.md](PORTING.md) (conventions for contributors).
 
 ## Licence
 

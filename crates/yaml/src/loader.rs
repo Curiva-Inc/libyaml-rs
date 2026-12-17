@@ -15,8 +15,27 @@ fn cstr(s: &[u8]) -> &[u8] {
 }
 
 impl Parser {
+    /// Loads the next document of the stream as a tree of nodes. Call it until it returns `Ok(None)`.
+    ///
+    /// Aliases are resolved: an alias becomes a second reference to the anchored node's index, so a document can
+    /// share nodes and even contain cycles (`&a [*a]`). An alias without an anchor and an anchor defined twice
+    /// are composer errors. Untagged nodes get [`DEFAULT_SCALAR_TAG`], [`DEFAULT_SEQUENCE_TAG`] or
+    /// [`DEFAULT_MAPPING_TAG`]; scalar values stay text.
+    ///
     /// C: `yaml_parser_load` (src/loader.c:60). `Ok(None)` is the C "empty document" returned once the stream
-    /// has ended.
+    /// has ended. Do not mix with [`Parser::scan`] or [`Parser::parse`] on the same parser.
+    ///
+    /// ```
+    /// use yaml::{NodeData, Parser};
+    ///
+    /// let mut parser = Parser::new();
+    /// parser.set_input_string(b"first: &a [x]\nsecond: *a\n");
+    /// let document = parser.load()?.unwrap();
+    /// let NodeData::Mapping { pairs, .. } = &document.get_root_node().unwrap().data else { panic!() };
+    /// assert_eq!(pairs[0].value, pairs[1].value); // one shared sequence node
+    /// assert!(parser.load()?.is_none());
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     pub fn load(&mut self) -> Result<Option<Document>, Error> {
         let result = self.load_inner();
         // C: `yaml_parser_delete_aliases` on both the success and the error path.

@@ -105,8 +105,34 @@ impl Parser {
         self.marks.pop().unwrap_or_default()
     }
 
+    /// Reads the next event. A stream is `StreamStart`, then for each document `DocumentStart`, one node and
+    /// `DocumentEnd`, then `StreamEnd`; a node is a `Scalar`, an `Alias`, or a `SequenceStart`/`MappingStart` with
+    /// its child nodes up to the matching end event. Tag handles are resolved to full tags here; aliases are not
+    /// checked against anchors (the loader does that).
+    ///
     /// C: `yaml_parser_parse` (src/parser.c:93). Returns an event with `EventData::None` once the stream has
-    /// ended or after an error, as the C function returns 1 with a zeroed event.
+    /// ended or after an error, as the C function returns 1 with a zeroed event. Do not mix with
+    /// [`Parser::scan`] or [`Parser::load`] on the same parser.
+    ///
+    /// ```
+    /// use yaml::{EventData, Parser};
+    ///
+    /// let mut parser = Parser::new();
+    /// parser.set_input_string(b"key: value");
+    /// let mut names = Vec::new();
+    /// loop {
+    ///     let event = parser.parse()?;
+    ///     names.push(match event.data {
+    ///         EventData::None => break,
+    ///         EventData::Scalar { value, .. } => value,
+    ///         EventData::MappingStart { .. } => "{".to_string(),
+    ///         EventData::MappingEnd => "}".to_string(),
+    ///         _ => continue,
+    ///     });
+    /// }
+    /// assert_eq!(names, ["{", "key", "value", "}"]);
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     pub fn parse(&mut self) -> Result<Event, Error> {
         if self.stream_end_produced
             || self.err.kind != ErrorType::NoError

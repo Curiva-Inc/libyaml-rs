@@ -31,7 +31,7 @@ fn child_at(node: &Node, pos: usize) -> Option<NodeItem> {
 }
 
 impl Emitter {
-    /// C: `yaml_emitter_open`.
+    /// Starts the stream for [`Emitter::dump`]. Optional: `dump` calls it when needed. C: `yaml_emitter_open`.
     pub fn open(&mut self) -> Result<(), Error> {
         self.open_inner().map_err(|_| self.err.clone())
     }
@@ -46,7 +46,7 @@ impl Emitter {
         Ok(())
     }
 
-    /// C: `yaml_emitter_close`.
+    /// Ends the stream after the last [`Emitter::dump`] and flushes the output. C: `yaml_emitter_close`.
     pub fn close(&mut self) -> Result<(), Error> {
         self.close_inner().map_err(|_| self.err.clone())
     }
@@ -65,7 +65,27 @@ impl Emitter {
         Ok(())
     }
 
-    /// C: `yaml_emitter_dump`. Consumes the document, on failure too (as C deletes it).
+    /// Writes one document. Call it once per document, then [`Emitter::close`]. A node that is referenced more
+    /// than once is written with a generated anchor (`&id001`) the first time and as an alias afterwards. Nodes
+    /// keep the styles stored in them, where the content allows.
+    ///
+    /// C: `yaml_emitter_dump`. Consumes the document, on failure too (as C deletes it). A document without nodes
+    /// closes the stream, as in C.
+    ///
+    /// ```
+    /// use yaml::{Emitter, Parser};
+    ///
+    /// let mut parser = Parser::new();
+    /// parser.set_input_string(b"a: &x [1, 2]\nb: *x\n");
+    /// let mut emitter = Emitter::new();
+    /// emitter.set_output_string(usize::MAX);
+    /// while let Some(document) = parser.load()? {
+    ///     emitter.dump(document)?;
+    /// }
+    /// emitter.close()?;
+    /// assert_eq!(emitter.output_string(), b"a: &id001 [1, 2]\nb: *id001\n");
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     pub fn dump(&mut self, document: Document) -> Result<(), Error> {
         self.dump_inner(&document).map_err(|_| self.err.clone())
     }

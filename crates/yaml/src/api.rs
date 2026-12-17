@@ -4,7 +4,7 @@ use crate::types::*;
 use std::collections::VecDeque;
 use std::io::Read;
 
-/// C: `yaml_get_version_string`.
+/// The version of the ported C library, `"0.2.5"` (not the version of this crate). C: `yaml_get_version_string`.
 pub fn get_version_string() -> &'static str {
     VERSION_STRING
 }
@@ -15,6 +15,28 @@ pub fn get_version() -> (i32, i32, i32) {
 }
 
 /// The parser: reader, scanner, parser and loader state in one object, like `yaml_parser_t`.
+///
+/// Create one with [`Parser::new`], give it the input once ([`Parser::set_input_string`] or [`Parser::set_input`]),
+/// then call one of [`Parser::scan`] (tokens), [`Parser::parse`] (events) or [`Parser::load`] (documents) until it
+/// reports the end of the stream. A parser reads one stream; make a new one for the next input.
+///
+/// ```
+/// use yaml::{NodeData, Parser};
+///
+/// let mut parser = Parser::new();
+/// parser.set_input_string(b"--- one\n--- two\n");
+/// let mut roots = Vec::new();
+/// while let Some(document) = parser.load()? {
+///     if let NodeData::Scalar { value, .. } = &document.get_root_node().unwrap().data {
+///         roots.push(value.clone());
+///     }
+/// }
+/// assert_eq!(roots, ["one", "two"]);
+/// # Ok::<(), yaml::Error>(())
+/// ```
+///
+/// After a failure the error also stays in [`Parser::error`], and further calls return "nothing" (an empty token
+/// or event) instead of repeating it.
 ///
 /// Buffers keep the C layout so the reader/scanner behave identically: `buffer` is a fixed
 /// `INPUT_BUFFER_SIZE` block (never reallocated, zero-filled at creation), `buf_ptr`/`buf_last` are the offsets of C's
@@ -66,7 +88,7 @@ impl Default for Parser {
 }
 
 impl Parser {
-    /// C: `yaml_parser_initialize`.
+    /// A parser with no input yet. C: `yaml_parser_initialize`.
     pub fn new() -> Parser {
         Parser {
             err: Error::default(),
@@ -100,13 +122,24 @@ impl Parser {
         }
     }
 
-    /// C: `yaml_parser_set_input_string`. The input is copied. The source can be set only once.
+    /// Reads from a byte string: UTF-8, or UTF-16 with a byte order mark (see [`Parser::set_encoding`]). The input
+    /// is copied. The source can be set only once. C: `yaml_parser_set_input_string`.
     pub fn set_input_string(&mut self, input: &[u8]) {
         self.set_input(std::io::Cursor::new(input.to_vec()));
     }
 
-    /// C: `yaml_parser_set_input_file` / `yaml_parser_set_input`: any reader. A read error is the C handler
-    /// returning 0 (`"input error"`); `Ok(0)` is end of input. The source can be set only once.
+    /// Reads from any [`Read`], for example a `File`; the parser does its own buffering.
+    /// C: `yaml_parser_set_input_file` / `yaml_parser_set_input`. A read error is the C handler
+    /// returning 0 (a reader [`Error`] with the problem `"input error"`); `Ok(0)` is end of input. The source can
+    /// be set only once.
+    ///
+    /// ```
+    /// let mut parser = yaml::Parser::new();
+    /// parser.set_input(std::io::Cursor::new(b"[1, 2]".to_vec()));
+    /// let document = parser.load()?.unwrap();
+    /// assert_eq!(document.nodes.len(), 3);
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     pub fn set_input<R: Read + 'static>(&mut self, reader: R) {
         debug_assert!(
             self.read_handler.is_none(),
@@ -115,6 +148,8 @@ impl Parser {
         self.read_handler = Some(Box::new(reader));
     }
 
+    /// Fixes the input encoding instead of detecting it. Without this call a byte order mark selects UTF-8,
+    /// UTF-16LE or UTF-16BE and input without one is UTF-8, so the call is needed only for UTF-16 without a mark.
     /// C: `yaml_parser_set_encoding`. Must be called before reading, and only once.
     pub fn set_encoding(&mut self, encoding: Encoding) {
         debug_assert!(
@@ -160,16 +195,21 @@ impl Event {
         }
     }
 
+    /// The first event of every stream. With [`Encoding::Any`] the emitter writes UTF-8 unless
+    /// [`Emitter::set_encoding`](crate::Emitter::set_encoding) chose otherwise.
     /// C: `yaml_stream_start_event_initialize`.
     pub fn stream_start(encoding: Encoding) -> Event {
         Event::make(EventData::StreamStart { encoding })
     }
 
+    /// The last event of every stream; the emitter flushes its output when it gets this.
     /// C: `yaml_stream_end_event_initialize`.
     pub fn stream_end() -> Event {
         Event::make(EventData::StreamEnd)
     }
 
+    /// Starts a document. `version_directive` writes `%YAML`, `tag_directives` write `%TAG` lines and define the
+    /// handles used to shorten tags; `implicit` leaves out the `---` line where YAML allows it.
     /// C: `yaml_document_start_event_initialize`.
     pub fn document_start(
         version_directive: Option<VersionDirective>,
@@ -183,19 +223,38 @@ impl Event {
         })
     }
 
-    /// C: `yaml_document_end_event_initialize`.
+    /// Ends a document; `implicit` leaves out the `...` line. C: `yaml_document_end_event_initialize`.
     pub fn document_end(implicit: bool) -> Event {
         Event::make(EventData::DocumentEnd { implicit })
     }
 
-    /// C: `yaml_alias_event_initialize`.
+    /// A reference (`*anchor`) to an earlier node that carried this anchor. C: `yaml_alias_event_initialize`.
     pub fn alias(anchor: &str) -> Event {
         Event::make(EventData::Alias {
             anchor: anchor.to_string(),
         })
     }
 
-    /// C: `yaml_scalar_event_initialize`.
+    /// A scalar node. C: `yaml_scalar_event_initialize`.
+    ///
+    /// The emitter writes the tag unless the matching implicit flag allows leaving it out: `plain_implicit` when
+    /// the scalar is written plain, `quoted_implicit` when it is written in any other style. For ordinary untagged
+    /// text pass `None, true, true`; with no tag and both flags false the emitter refuses the event. `style` is a
+    /// request: the emitter falls back to a quoted style when the text cannot be written as asked.
+    ///
+    /// ```
+    /// use yaml::{Emitter, Encoding, Event, ScalarStyle};
+    ///
+    /// let mut emitter = Emitter::new();
+    /// emitter.set_output_string(usize::MAX);
+    /// emitter.emit(Event::stream_start(Encoding::Utf8))?;
+    /// emitter.emit(Event::document_start(None, &[], true))?;
+    /// emitter.emit(Event::scalar(None, None, "needs: quotes", true, true, ScalarStyle::Any))?;
+    /// emitter.emit(Event::document_end(true))?;
+    /// emitter.emit(Event::stream_end())?;
+    /// assert_eq!(emitter.output_string(), b"'needs: quotes'\n");
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
     pub fn scalar(
         anchor: Option<&str>,
         tag: Option<&str>,
@@ -214,6 +273,7 @@ impl Event {
         })
     }
 
+    /// Starts a sequence; its items follow until [`Event::sequence_end`]. `implicit` allows leaving the tag out.
     /// C: `yaml_sequence_start_event_initialize`.
     pub fn sequence_start(
         anchor: Option<&str>,
@@ -234,7 +294,8 @@ impl Event {
         Event::make(EventData::SequenceEnd)
     }
 
-    /// C: `yaml_mapping_start_event_initialize`.
+    /// Starts a mapping; keys and values follow alternately until [`Event::mapping_end`]. `implicit` allows
+    /// leaving the tag out. C: `yaml_mapping_start_event_initialize`.
     pub fn mapping_start(
         anchor: Option<&str>,
         tag: Option<&str>,
@@ -256,6 +317,26 @@ impl Event {
 }
 
 impl Document {
+    /// An empty document to fill with the `add_*` and `append_*` methods and hand to
+    /// [`Emitter::dump`](crate::Emitter::dump). The first node added is the root.
+    ///
+    /// ```
+    /// use yaml::{Document, Emitter, MappingStyle, ScalarStyle};
+    ///
+    /// let mut document = Document::new(None, &[], true, true);
+    /// let root = document.add_mapping(None, MappingStyle::Block);
+    /// let key = document.add_scalar(None, "answer", ScalarStyle::Plain);
+    /// let value = document.add_scalar(None, "42", ScalarStyle::Plain);
+    /// assert!(document.append_mapping_pair(root, key, value));
+    ///
+    /// let mut emitter = Emitter::new();
+    /// emitter.set_output_string(usize::MAX);
+    /// emitter.dump(document)?;
+    /// emitter.close()?;
+    /// assert_eq!(emitter.output_string(), b"answer: 42\n");
+    /// # Ok::<(), yaml::Error>(())
+    /// ```
+    ///
     /// C: `yaml_document_initialize`. (The C function can only fail on out-of-memory or invalid UTF-8; `&str`
     /// arguments are already valid.)
     pub fn new(
@@ -284,12 +365,13 @@ impl Document {
         }
     }
 
-    /// C: `yaml_document_get_root_node`.
+    /// The root node (index 1), or `None` for a document without nodes. C: `yaml_document_get_root_node`.
     pub fn get_root_node(&self) -> Option<&Node> {
         self.nodes.first()
     }
 
-    /// C: `yaml_document_add_scalar`. Returns the new node's 1-based index.
+    /// Adds a scalar node and returns its 1-based index. `None` as the tag means [`DEFAULT_SCALAR_TAG`]
+    /// (`!!str`), which the dumper does not write out. C: `yaml_document_add_scalar`.
     pub fn add_scalar(&mut self, tag: Option<&str>, value: &str, style: ScalarStyle) -> NodeItem {
         self.push_node(Node {
             tag: tag.unwrap_or(DEFAULT_SCALAR_TAG).as_bytes().to_vec(),
@@ -302,7 +384,8 @@ impl Document {
         })
     }
 
-    /// C: `yaml_document_add_sequence`.
+    /// Adds an empty sequence node and returns its 1-based index; fill it with
+    /// [`Document::append_sequence_item`]. C: `yaml_document_add_sequence`.
     pub fn add_sequence(&mut self, tag: Option<&str>, style: SequenceStyle) -> NodeItem {
         self.push_node(Node {
             tag: tag.unwrap_or(DEFAULT_SEQUENCE_TAG).as_bytes().to_vec(),
@@ -315,7 +398,8 @@ impl Document {
         })
     }
 
-    /// C: `yaml_document_add_mapping`.
+    /// Adds an empty mapping node and returns its 1-based index; fill it with
+    /// [`Document::append_mapping_pair`]. C: `yaml_document_add_mapping`.
     pub fn add_mapping(&mut self, tag: Option<&str>, style: MappingStyle) -> NodeItem {
         self.push_node(Node {
             tag: tag.unwrap_or(DEFAULT_MAPPING_TAG).as_bytes().to_vec(),
