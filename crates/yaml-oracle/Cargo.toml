@@ -9,7 +9,7 @@ publish = false
 build = "build.rs"
 
 [dependencies]
-yaml = { path = "../yaml", package = "curiva-libyaml" }
+yaml = { path = "../yaml", package = "rs-libyaml" }
 
 [build-dependencies]
 cc = "1"

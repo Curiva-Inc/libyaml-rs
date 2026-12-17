@@ -1,7 +1,7 @@
 //! Self-contained tests of the public API: scan, parse and load YAML with the port, emit and dump with the port,
 //! read the output back and compare.
 //!
-//! These need no C oracle, no downloads and no corpus, so they run in a bare `cargo test -p curiva-libyaml`. They do not show
+//! These need no C oracle, no downloads and no corpus, so they run in a bare `cargo test -p rs-libyaml`. They do not show
 //! equality with the C library (that is the job of `scanner_diff.rs`, `emitter_*.rs` and `yaml-difftest`); they show
 //! that the documented entry points work together and that bad input is reported as an error with a position.
 

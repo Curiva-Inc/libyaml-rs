@@ -1,7 +1,7 @@
 //! Reformat YAML: parse it into events and emit them again with other settings.
 //!
 //! ```text
-//! cargo run -p curiva-libyaml --example reformat [--canonical] [--indent N] [--width N] [--flow] [--ascii] [file.yaml]
+//! cargo run -p rs-libyaml --example reformat [--canonical] [--indent N] [--width N] [--flow] [--ascii] [file.yaml]
 //! ```
 //!
 //! Without a file an embedded document is used. `--flow` rewrites every collection in flow style, `--ascii` writes

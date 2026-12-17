@@ -1,7 +1,7 @@
 [package]
-# The package is `curiva-libyaml` on crates.io (the name `yaml` belongs to another crate there); the library is
-# `yaml`, so code says `use yaml::...` and the workspace crates depend on it with `package = "curiva-libyaml"`.
-name = "curiva-libyaml"
+# The package is `rs-libyaml` on crates.io (the name `yaml` belongs to another crate there); the library is
+# `yaml`, so code says `use yaml::...` and the workspace crates depend on it with `package = "rs-libyaml"`.
+name = "rs-libyaml"
 readme = "../../README.md"
 keywords = ["yaml", "libyaml", "parser", "emitter"]
 categories = ["parser-implementations", "encoding"]
