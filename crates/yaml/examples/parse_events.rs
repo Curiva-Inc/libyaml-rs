@@ -1,7 +1,7 @@
 //! Parse YAML into events (and, with `--tokens`, into scanner tokens) and print them with their positions.
 //!
 //! ```text
-//! cargo run -p yaml --example parse_events [--tokens] [file.yaml]
+//! cargo run -p curiva-libyaml --example parse_events [--tokens] [file.yaml]
 //! ```
 //!
 //! Without a file an embedded document is used. The event lines use the notation of the yaml-test-suite

@@ -6,5 +6,5 @@ license.workspace = true
 publish = false
 
 [dependencies]
-yaml = { path = "../yaml" }
+yaml = { path = "../yaml", package = "curiva-libyaml" }
 yaml-oracle = { path = "../yaml-oracle" }

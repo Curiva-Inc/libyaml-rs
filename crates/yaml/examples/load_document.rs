@@ -1,7 +1,7 @@
 //! Load each document of a YAML stream into a node tree and walk it.
 //!
 //! ```text
-//! cargo run -p yaml --example load_document [file.yaml]
+//! cargo run -p curiva-libyaml --example load_document [file.yaml]
 //! ```
 //!
 //! Without a file an embedded stream of two documents is used. A document is a flat list of nodes; sequences and
